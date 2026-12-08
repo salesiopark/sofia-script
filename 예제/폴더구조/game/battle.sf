@@ -1,0 +1,34 @@
+-- 전투 진행. 같은 폴더의 파일은 . 으로, 먼 파일은 프로젝트 기준으로 가져온다.
+import .rules                          -- game/rules.sf
+import .units.hero (Hero)              -- game/units/hero.sf
+import .units.slime (Slime)            -- game/units/slime.sf
+import data.stats                      -- 프로젝트 기준: data/stats.sf
+import lib.tween
+
+const MUSIC = here('battle.ogg')       -- 'game/battle.ogg'
+
+func musicPath() return MUSIC end
+
+func run(rounds)
+    let hero = Hero('용사', stats.HERO_HP)
+    let slime = Slime(stats.SLIME_HP)
+    let log = {}
+    for r = 1, rounds do
+        let dmg = rules.damage(hero.power, slime.armor, r)
+        slime.hit(dmg)
+        let back = rules.damage(slime.power, 0, r)
+        hero.hit(back)
+        log:push({round = r, who = hero.name, dealt = dmg, taken = back,
+                  heroHp = hero.hp, slimeHp = slime.hp, ease = tween.ease(r / rounds)})
+        if slime.hp <= 0 then
+            break
+        end
+    end
+    return log
+end
+
+func main()                            -- game/battle.sf를 직접 실행할 때만: 한 판 시험
+    for e in run(2) do
+        print('{e.round}회: 준 피해 {e.dealt}, 받은 피해 {e.taken}')
+    end
+end

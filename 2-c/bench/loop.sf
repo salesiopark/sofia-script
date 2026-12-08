@@ -1,0 +1,15 @@
+-- numeric for, arithmetic with small constants, branches on locals
+func run(n)
+    let s = 0
+    for i = 1, n do
+        let x = i % 7
+        if x < 3 then
+            s += x * 2
+        else
+            s -= 1
+        end
+    end
+    return s
+end
+
+print(run(10000000))

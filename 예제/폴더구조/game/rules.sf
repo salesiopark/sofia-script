@@ -1,0 +1,10 @@
+-- 피해 계산 규칙
+import data.stats (CRIT_EVERY)
+
+func damage(power, armor, round)
+    let d = math.max(power - armor, 1)
+    if round % CRIT_EVERY == 0 then
+        d *= 2                         -- 정해진 회차마다 두 배
+    end
+    return d
+end

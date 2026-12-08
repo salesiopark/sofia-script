@@ -1,0 +1,80 @@
+let animalCount = 0                        -- 클래스 전체가 함께 쓰는 값: 모듈 최상위
+
+class Animal
+    let name                               -- 필드는 본문에 선언한다
+
+    func init(name)
+        self.name = name
+        animalCount += 1
+    end
+
+    func sound() return '...' end          -- 클래스마다 다른 고정 값은 메서드로
+    func speak() return '{self.name}: {self.sound()}' end
+    func toStr() return 'Animal({self.name})' end
+end
+
+class Dog(Animal)
+    let breed
+    let trick                              -- 함수 필드: 객체마다 다른 함수 값을 넣는다
+
+    func init(name, breed)
+        super.init(name)                   -- 부모 생성자
+        self.breed = breed
+    end
+
+    func sound() return '멍멍' end
+    func speak() return '{super.speak()}!' end -- 부모 메서드에 덧붙이기
+end
+
+class Cat(Animal)                          -- init이 없으면 부모 init을 쓴다
+    func sound() return '야옹' end
+end
+
+let d = Dog('바둑이', '진돗개')
+let c = Cat('나비')
+
+print(d.speak())
+print(c.speak())
+print(d.breed, animalCount)
+print(toStr(d), c)
+print(isObj(d, Animal), isObj(c, Dog))
+print(type(Dog), type(d))
+
+-- 메서드를 값으로 꺼내면 객체가 묶인다. 꺼낼 때마다 같은 값이다
+let say = c.speak
+print(say(), say == c.speak)
+
+-- 함수 필드에 이 객체의 함수를 넣는다(trick 칸은 모든 Dog에 있다). 보통 함수라 self가 없고 바깥 이름 d를 쓴다
+d.trick = func(thing)
+    return '{d.name}가 {thing}을(를) 물어 왔다'
+end
+print(d.trick('공'))
+
+-- 리스트에 담아 한꺼번에
+let zoo = {d, c, Dog('흰둥이', '삽살개')}
+for a in zoo do print(a.speak()) end
+
+-- 자식이 꼭 만들어야 하는 메서드: 부모에서 오류를 낸다
+class Shape
+    func area() error('Shape.area() must be overridden', 2) end
+    func describe()
+        return '넓이 %.1f':format(self.area())
+    end
+end
+
+class Rect2(Shape)
+    let w, h = 0, 0
+    func init(w, h)
+        self.w = w
+        self.h = h
+    end
+    func area() return self.w * self.h end
+end
+
+class Circle2(Shape)
+    let r = 0
+    func init(r) self.r = r end
+    func area() return math.PI * self.r * self.r end
+end
+
+for sh in {Rect2(3, 4), Circle2(1)} do print(sh.describe()) end

@@ -1,0 +1,27 @@
+-- mathutil.sf: main.sf에서 import해 쓰는 보조 모듈
+-- '_'로 시작하는 이름은 모듈 밖으로 내보내지 않는다.
+
+func _sum(nums)
+    let total = 0
+    for x in nums do
+        total += x
+    end
+    return total
+end
+
+const PI_APPROX = 3.14159
+
+func avg(nums)
+    if len(nums) == 0 then return 0 end
+    return _sum(nums) / len(nums)
+end
+
+func stats(nums)
+    let lo = nums[0]
+    let hi = nums[0]
+    for x in nums do
+        if x < lo then lo = x end
+        if x > hi then hi = x end
+    end
+    return {min = lo, max = hi, avg = avg(nums)}
+end

@@ -1,0 +1,16 @@
+-- 파일 하나짜리 외부 라이브러리 tween: 움직임의 빠르기와 막대 그리기
+
+func ease(t)                           -- 0~1을 받아 부드럽게 늘어나는 0~1
+    return t * t * (3 - 2 * t)
+end
+
+func bar(ratio, width)
+    let full = math.round(ratio * width)
+    return '[{'#':rep(full)}{'.':rep(width - full)}]'
+end
+
+func main()                            -- lib/tween/main.sf를 직접 실행하면: 데모
+    for i = 0, 4 do
+        print('{i / 4} -> {ease(i / 4)} {bar(i / 4, 4)}')
+    end
+end

@@ -1,0 +1,137 @@
+# 예제2-4 클로저
+module main.sf
+slots makeCounter c1 c2 memo fib fns
+
+proto <main> params 0
+ 1 CLOSURE 0 P:makeCounter        # 2.1.1: every func of the block first, in declaration order
+ 1 SETMOD 0 M:makeCounter
+17 CLOSURE 0 P:fib
+17 SETMOD 0 M:fib
+10 GETMOD 0 M:makeCounter
+10 LOADK 1 #0
+10 LOADK 2 #1
+10 CALL 0 3 2
+10 SETMOD 0 M:c1
+11 GETMOD 0 M:makeCounter
+11 LOADK 1 #100
+11 LOADK 2 #-10
+11 CALL 0 3 2
+11 SETMOD 0 M:c2
+12 GETBUILTIN 0 S:print
+12 GETMOD 1 M:c1
+12 CALL 1 1 2
+12 GETMOD 2 M:c1
+12 CALL 2 1 2
+12 GETMOD 3 M:c1
+12 CALL 3 1 0
+12 CALL 0 0 1
+13 GETBUILTIN 0 S:print
+13 GETMOD 1 M:c2
+13 CALL 1 1 2
+13 GETMOD 2 M:c2
+13 CALL 2 1 0
+13 CALL 0 0 1
+16 NEWDICT 0 0
+16 SETMOD 0 M:memo
+25 GETBUILTIN 0 S:print
+25 GETMOD 1 M:fib
+25 LOADK 2 #50
+25 CALL 1 2 0
+25 CALL 0 0 1
+28 NEWLIST 0 0
+28 SETMOD 0 M:fns
+29 LOADK 0 #1
+29 LOADK 1 #3
+29 LOADK 2 #1
+29 FORPREP 0 @fx
+fb:
+29 GETMOD 4 M:fns
+29 GETCOLON 4 4 'push'            # B = A: the receiver is read before R(A) is written
+29 CLOSURE 6 P:<람다 29>          # captures R3 (this turn's i)
+29 CALLM 4 3 1
+29 CLOSE 3                        # turn end: the captured i keeps this turn's value
+29 FORLOOP 0 @fb
+fx:
+30 GETBUILTIN 0 S:print
+30 GETMOD 1 M:fns
+30 LOADK 2 #0
+30 GETINDEX 1 1 2
+30 CALL 1 1 2
+30 GETMOD 2 M:fns
+30 LOADK 3 #1
+30 GETINDEX 2 2 3
+30 CALL 2 1 2
+30 GETMOD 3 M:fns
+30 LOADK 4 #2
+30 GETINDEX 3 3 4
+30 CALL 3 1 0
+30 CALL 0 0 1
+30 RETURN 0 1
+end
+
+proto makeCounter params 2 in <main>
+ 2 MOVE 2 0                       # let n = start
+ 3 CLOSURE 3 P:<람다 3>
+ 3 RETURN 3 2                     # closes n and step (RETURN closes the frame's upvalues)
+end
+
+proto <람다 3> params 0 in makeCounter up R2:n R1:step
+ 4 GETUPVAL 0 U0                  # let cur = n
+ 5 GETUPVAL 1 U0                  # n += step
+ 5 GETUPVAL 2 U1
+ 5 ADD 1 1 2
+ 5 SETUPVAL 1 U0
+ 6 RETURN 0 2
+end
+
+proto fib params 1 in <main>
+18 LOADK 1 #2
+18 LT 1 0 1 0
+18 TEST 1 0
+18 JMP @a
+18 RETURN 0 2
+a:
+19 GETBUILTIN 1 S:toStr
+19 MOVE 2 0
+19 CALL 1 2 2                     # key = R1
+20 GETMOD 2 M:memo
+20 CHKINIT 2 'memo' 0             # 1.7: a hoisted func reads a module let
+20 GETCOLON 2 2 'has'
+20 MOVE 4 1
+20 CALLM 2 3 2
+20 TEST 2 0
+20 JMP @b
+20 GETMOD 2 M:memo
+20 CHKINIT 2 'memo' 0
+20 GETINDEX 2 2 1
+20 RETURN 2 2
+b:
+21 GETMOD 2 M:fib                 # func slot: no check
+21 LOADK 4 #1
+21 SUB 3 0 4
+21 CALL 2 2 2
+21 GETMOD 3 M:fib
+21 LOADK 5 #2
+21 SUB 4 0 5
+21 CALL 3 2 2
+21 ADD 2 2 3                      # v = R2
+22 GETMOD 3 M:memo
+22 CHKINIT 3 'memo' 0
+22 SETINDEX 3 1 2
+23 RETURN 2 2
+end
+
+proto <람다 29> params 0 in <main> up R3:i
+29 GETUPVAL 0 U0
+29 LOADK 1 #10
+29 MUL 0 0 1
+29 RETURN 0 2
+end
+
+run main.sf
+expect
+0 1 2
+100 90
+12586269025
+10 20 30
+endexpect

@@ -1,0 +1,8 @@
+-- 글자 수에 맞춰 공백 채우기 (글자 수는 len으로 센다, 문자열은 보간으로 잇는다)
+func left(s, n)
+    return '{s}{' ':rep(math.max(n - len(s), 0))}'
+end
+
+func right(s, n)
+    return '{' ':rep(math.max(n - len(s), 0))}{s}'
+end

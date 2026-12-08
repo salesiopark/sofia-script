@@ -1,0 +1,7 @@
+-- 숫자 설정을 한곳에
+const HERO_HP = 30
+const HERO_POWER = 7
+const SLIME_HP = 25
+const SLIME_POWER = 4
+const SLIME_ARMOR = 2
+const CRIT_EVERY = 2

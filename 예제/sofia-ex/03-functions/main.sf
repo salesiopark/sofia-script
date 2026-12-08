@@ -1,0 +1,40 @@
+-- 03-functions: 함수, 기본값 매개변수, 나머지 매개변수(...), 클로저, 재귀
+
+-- 기본값 매개변수
+func greet(name, mark = '!')
+    return '안녕하세요, {name}{mark}'
+end
+print(greet('소피아'))
+print(greet('개발자', '~'))
+
+-- 나머지 매개변수 (...nums)
+func sumAll(...nums)
+    let total = 0
+    for x in nums do
+        total += x
+    end
+    return total
+end
+print('합계:', sumAll(10, 20, 30, 40))
+
+-- 클로저 (함수가 바깥 변수를 기억)
+func makeCounter(start = 0)
+    let count = start
+    return func(step = 1)
+        count += step
+        return count
+    end
+end
+let c = makeCounter(10)
+print('카운터:', c(), c(5), c())
+
+-- 재귀 함수 (피보나치)
+func fib(n)
+    if n <= 1 then return n end
+    return fib(n - 1) + fib(n - 2)
+end
+let seq = {}
+for i = 0, 9 do
+    seq:push(toStr(fib(i)))
+end
+print('피보나치 0~9:', seq:join(', '))

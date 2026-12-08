@@ -1,0 +1,153 @@
+# 예제2-9 상속과 super
+module main.sf
+slots Unit Knight Paladin units p
+class Unit fields name hp= methods init:Unit.init hit:Unit.hit describe:Unit.describe defaults Unit.<기본값>
+class Knight parent fields armor= methods init:Knight.init hit:Knight.hit defaults Knight.<기본값>
+class Paladin parent methods describe:Paladin.describe
+
+proto <main> params 0
+ 1 CLASS 0 C:Unit                 # module class slots start as "선언 전" (loader)
+ 1 SETMOD 0 M:Unit
+19 GETMOD 1 M:Unit                # same block, after the declaration: no CHKINIT
+19 CLASS 0 C:Knight
+19 SETMOD 0 M:Knight
+32 GETMOD 1 M:Knight
+32 CLASS 0 C:Paladin
+32 SETMOD 0 M:Paladin
+38 NEWLIST 0 3
+38 GETMOD 1 M:Unit
+38 LOADK 2 '병사'
+38 CALL 1 2 2                     # CALL on a class value makes an object (1.9)
+38 GETMOD 2 M:Knight
+38 LOADK 3 '기사'
+38 CALL 2 2 2
+38 GETMOD 3 M:Paladin
+38 LOADK 4 '성기사'
+38 CALL 3 2 0                     # last element: all results
+38 SETLIST 0 0
+38 SETMOD 0 M:units
+39 GETMOD 0 M:units
+39 ITERPREP 0 1 @x                # one name over a list: the element in R3
+b:
+40 GETMETHOD 4 3 F:hit
+40 LOADK 6 #5
+40 CALLM 4 3 1
+41 GETBUILTIN 4 S:print
+41 GETMETHOD 5 3 F:describe
+41 CALLM 5 2 0
+41 CALL 4 0 1
+39 ITERNEXT 0 1 @b
+x:
+39 ITEREND 0
+44 GETMOD 0 M:units
+44 LOADK 1 #2
+44 GETINDEX 0 0 1
+44 SETMOD 0 M:p
+45 GETMOD 0 M:p
+45 GETMETHOD 0 0 F:hit            # B = A
+45 LOADK 2 #2
+45 CALLM 0 3 2
+45 GETMETHOD 0 0 F:hit
+45 LOADK 2 #10
+45 CALLM 0 3 1
+46 GETBUILTIN 0 S:print
+46 GETMOD 1 M:p
+46 GETMETHOD 1 1 F:describe
+46 CALLM 1 2 2
+46 GETBUILTIN 2 S:isObj
+46 GETMOD 3 M:p
+46 GETMOD 4 M:Knight
+46 CALL 2 3 2
+46 GETBUILTIN 3 S:isObj
+46 GETMOD 4 M:p
+46 GETMOD 5 M:Unit
+46 CALL 3 3 2
+46 GETBUILTIN 4 S:isObj
+46 GETMOD 5 M:units
+46 LOADK 6 #0
+46 GETINDEX 5 5 6
+46 GETMOD 6 M:Knight
+46 CALL 4 3 0
+46 CALL 0 0 1
+46 RETURN 0 1
+end
+
+proto Unit.init params 2 in <main> method up class
+ 6 SETSLOT 0 0 1                  # self.name = name (layout fixed: name 0, hp 1)
+ 7 RETURN 0 1
+end
+
+proto Unit.hit params 2 in <main> method up class
+10 GETBUILTIN 2 S:math.max
+10 GETSLOT 3 0 1
+10 SUB 3 3 1
+10 LOADK 4 #0
+10 CALL 2 3 2
+10 SETSLOT 0 1 2                  # container is self: nothing to preserve
+11 RETURN 0 2
+end
+
+proto Unit.describe params 1 in <main> method up class
+15 GETSLOT 1 0 0
+15 TOSTR 1 1
+15 LOADK 2 ' HP '
+15 GETSLOT 3 0 1
+15 TOSTR 3 3
+15 CONCAT 1 1 3
+15 RETURN 1 2
+end
+
+proto Unit.<기본값> params 1 in <main>
+ 3 LOADK 1 #10
+ 3 SETSLOT 0 1 1
+ 3 RETURN 0 1
+end
+
+proto Knight.init params 2 in <main> method up class
+23 GETUPVAL 2 U0                  # defined class (Knight), not the object's class
+23 MOVE 3 0
+23 GETSUPER 2 'init'
+23 MOVE 4 1
+23 CALLM 2 3 1
+24 LOADK 2 #20
+24 SETSLOT 0 1 2
+25 RETURN 0 1
+end
+
+proto Knight.hit params 2 in <main> method up class
+28 GETUPVAL 2 U0
+28 MOVE 3 0
+28 GETSUPER 2 'hit'
+28 GETBUILTIN 4 S:math.max
+28 GETSLOT 6 0 2
+28 SUB 5 1 6
+28 LOADK 6 #0
+28 CALL 4 3 0                     # last argument of super.hit: all results
+28 CALLM 2 0 0                    # B = 0: self and the open results
+28 RETURN 2 0
+end
+
+proto Knight.<기본값> params 1 in <main>
+20 LOADK 1 #3
+20 SETSLOT 0 2 1
+20 RETURN 0 1
+end
+
+proto Paladin.describe params 1 in <main> method up class
+34 GETUPVAL 1 U0
+34 MOVE 2 0
+34 GETSUPER 1 'describe'          # Paladin's parent Knight has Unit.describe in its flat table
+34 CALLM 1 2 2
+34 TOSTR 1 1
+34 LOADK 2 ' (성기사)'
+34 CONCAT 1 1 2
+34 RETURN 1 2
+end
+
+run main.sf
+expect
+병사 HP 5
+기사 HP 18
+성기사 HP 18 (성기사)
+성기사 HP 11 (성기사) true true false
+endexpect

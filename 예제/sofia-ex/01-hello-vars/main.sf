@@ -1,0 +1,24 @@
+-- 01-hello-vars: 변수(let), 상수(const), 자료형, 연산자, 문자열 보간, if 식
+const LANG = 'SofiaScript'
+let year = 2026
+let score = 85
+
+score += 10
+let grade = if score >= 90 then 'A' elseif score >= 80 then 'B' else 'C'
+
+print('안녕, {LANG}! ({year})')
+print('점수: {score} -> 등급: {grade}')
+
+-- 숫자 연산: 실수 나눗셈(/), 정수 몫(//), 나머지(%)
+print('7 / 2 =', 7 / 2)
+print('7 // 2 =', 7 // 2)
+print('7 % 2 =', 7 % 2)
+
+-- 자료형 확인과 변환
+let items = {10, 20, 30}
+let info = {name = '소피아', active = true}
+print('type(score) =', type(score))
+print('type(LANG)  =', type(LANG))
+print('type(items) =', type(items))
+print('type(info)  =', type(info))
+print('toNum("42") + 8 =', toNum('42') + 8)

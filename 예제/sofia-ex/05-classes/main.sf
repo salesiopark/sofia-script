@@ -1,0 +1,43 @@
+-- 05-classes: 클래스, 생성자(init), 메서드(self), 상속(super), isObj
+
+class Unit
+    let name = ''
+    let hp = 10
+
+    func init(name, hp)
+        self.name = name
+        self.hp = hp
+    end
+
+    func hit(dmg)
+        self.hp = math.max(0, self.hp - dmg)
+        print('{self.name} 피해 {dmg} -> 남은 HP {self.hp}')
+    end
+
+    func describe()
+        return '{self.name} (HP {self.hp})'
+    end
+end
+
+class Hero(Unit)
+    let shield = 0
+
+    func init(name, hp, shield)
+        super.init(name, hp)
+        self.shield = shield
+    end
+
+    func hit(dmg)
+        let reduced = math.max(1, dmg - self.shield)
+        super.hit(reduced)
+    end
+end
+
+let slime = Unit('슬라임', 12)
+let hero = Hero('소피아', 30, 3)
+
+print('생성:', slime.describe(), '/', hero.describe())
+print('isObj(hero, Hero):', isObj(hero, Hero), '  isObj(hero, Unit):', isObj(hero, Unit))
+slime.hit(5)
+hero.hit(7)
+hero.hit(2)

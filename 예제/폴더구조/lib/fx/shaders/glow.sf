@@ -1,0 +1,9 @@
+import .common                         -- 같은 폴더: lib/fx/shaders/common.sf
+import util                            -- 위쪽 파일은 라이브러리 기준으로: lib/fx/util.sf
+import core.color (RED)                -- 옆 폴더도 라이브러리 기준으로: lib/fx/core/color.sf
+
+const TEXTURE = here('glow.png')       -- 이 파일 옆: 'lib/fx/shaders/glow.png'
+
+func of(name)
+    return util.frame('{common.soft(name)} {TEXTURE}', RED)
+end

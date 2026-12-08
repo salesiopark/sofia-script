@@ -1,0 +1,3 @@
+func frame(s, color)
+    return '<{color}>{s}</{color}>'
+end

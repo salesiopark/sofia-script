@@ -1,0 +1,36 @@
+class Vec 
+    let x=0
+    let y=0
+    func init(x,y)
+        self.x=x
+        self.y=y
+    end
+    func toStr()
+        return "Vec({self.x},{self.y})"
+    end
+end
+
+func test()
+    let v=Vec(10,20)
+    print(v)
+end
+
+
+func main()
+    let name = '박장현'
+    print("hi {name}.")
+    let a={1,2,33,-44,{44,55}}
+    print(a[4][0])
+    let b={=}
+    b.s="하이"
+    b.b=true
+    b.c=10
+    b.d={-1,0,1}
+    print(b)
+
+    global.score=100
+
+    let v=Vec(10,20)
+    print(v)
+    print(global)
+end

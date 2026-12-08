@@ -1,0 +1,25 @@
+-- 08-console-input: IDE 하단 입력칸으로 input() 테스트하기
+-- 실행(F5) 뒤 아래 출력 창 입력칸에 이름과 숫자를 입력하고 Enter를 누르세요.
+-- '입력 끝' 버튼을 누르면 input()이 nil을 돌려줍니다.
+
+let name = input('이름을 입력하세요: ')
+if name == nil then
+    print('입력이 취소되었습니다.')
+else
+    print('반갑습니다, {name}님!')
+    let sum = 0
+    while true do
+        let line = input('더할 숫자 (빈 줄 또는 입력 끝으로 종료): ')
+        if line == nil or line:trim() == '' then
+            break
+        end
+        let n = toNum(line:trim())
+        if n == nil then
+            print('숫자가 아닙니다: {line}')
+        else
+            sum += n
+            print('현재 합계: {sum}')
+        end
+    end
+    print('최종 합계: {sum}')
+end

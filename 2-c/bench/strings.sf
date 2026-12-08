@@ -1,0 +1,16 @@
+-- strings: interpolation with numbers, join, split, startsWith, upper, slice
+let parts = {}
+for i = 1, 200000 do
+    parts:push('item{i}:{i * 0.5}')
+end
+let s = parts:join(',')
+print(len(s))
+let n = 0
+let total = 0
+for p in s:split(',') do
+    if p:startsWith('item1') then
+        n += 1
+    end
+    total += len(p:upper():slice(0, 6))
+end
+print(n, total)

@@ -1,0 +1,10 @@
+-- calling the standard functions from a loop: math.floor, math.abs, math.max, len, toStr
+let s = 0
+let t = 0
+for i = 1, 2000000 do
+    s += math.floor(i / 3) + math.abs(-i) % 5 + math.max(i % 10, 4) + len('abc')
+    if i % 1000 == 0 then
+        t += len(toStr(i))
+    end
+end
+print(s, t)

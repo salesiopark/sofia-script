@@ -1,0 +1,23 @@
+const PRICES = {potion = 300, ether = 1200, elixir = 5000}
+const LABELS = {potion = '포션', ether = '에테르', elixir = '엘릭서'}
+
+let cart = {
+    {item = 'ether', count = 2},
+    {item = 'potion', count = 5},
+    {item = 'elixir', count = 1},
+}
+cart:sort(func(a, b) return a.item < b.item end)
+
+let lines = {}
+let total = 0
+for row in cart do
+    let cost = PRICES[row.item] * row.count
+    total += cost
+    lines:push('%-8s x%2d %7d':format(row.item, row.count, cost))
+end
+lines:push('-':rep(20))
+lines:push('%-12s %7d':format('total', total))
+print(lines:join('\n'))
+
+let discount = if total >= 5000 then total // 10 else 0
+print('할인 {discount}원, 낼 돈 {total - discount}원 ({LABELS[cart[0].item]} 외 {len(cart) - 1}종)')

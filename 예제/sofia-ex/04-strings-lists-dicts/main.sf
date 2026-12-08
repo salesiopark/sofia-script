@@ -1,0 +1,33 @@
+-- 04-strings-lists-dicts: 문자열·리스트·딕셔너리 자료형 함수(:)와 비교(==, isSame)
+
+-- 1. 문자열 다루기 (0부터 시작, 글자 단위)
+let raw = '  Sofia, Pixel, Lua  '
+let parts = raw:trim():split(', ')
+print('정리된 목록:', parts)
+print('대문자:', parts[0]:upper(), '잘라내기:', '안녕하세요':slice(0, 2))
+print('포맷:', '%-8s | %5.1f점':format('소피아', 98.5))
+
+-- 2. 리스트 다루기 (filter, map, sort, copy)
+let nums = {5, 2, 9, 1, 7, 4}
+let copied = nums:copy()
+copied:sort()
+let big = copied:filter(func(x) return x >= 5 end)
+let doubled = big:map(func(x) return x * 2 end)
+print('원본:', nums)
+print('정렬:', copied)
+print('5 이상 × 2:', doubled)
+
+-- 3. 딕셔너리 다루기 (빈 딕셔너리는 {=}, 단어 빈도 세기)
+let words = {'사과', '배', '사과', '감', '배', '사과'}
+let counts = {=}
+for w in words do
+    counts[w] = counts:get(w, 0) + 1
+end
+for k, v in counts do
+    print('  {k}: {v}개')
+end
+
+-- 4. 내용 비교(==)와 같은 객체 비교(isSame)
+let a = {1, 2, 3}
+let b = {1, 2, 3}
+print('a == b:', a == b, '  isSame(a, b):', isSame(a, b))

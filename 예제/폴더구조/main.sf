@@ -1,0 +1,28 @@
+-- 시작 파일: 작은 전투 시뮬레이션 (예제/폴더구조/README.md)
+import game.battle                     -- 기준 폴더(프로젝트 폴더) 기준: game/battle.sf
+import ui.report (title, line)         -- 괄호로 이름만 가져오기
+import lib.fx                          -- 외부 라이브러리: lib/fx/main.sf, 이름 fx
+import lib.tween                       -- 파일 하나짜리 라이브러리: lib/tween/main.sf
+import lib.fx.core.color (RED, GOLD)   -- 라이브러리의 공개 하위 모듈에서 상수 가져오기
+
+print(title('전투 시작'))
+
+let log = battle.run(3)
+for entry in log do
+    print(line(entry))
+end
+
+print(title('효과'))
+print(fx.flash('hit'))
+print(fx.glowOf('hero'))
+print('색: {RED}, {GOLD}')
+print('체력 막대: {tween.bar(0.75, 8)}')
+
+print(title('자원 경로'))
+print(here('assets/hero.png'))         -- 이 파일 기준 = 프로젝트 기준
+print(fx.icon())                       -- 라이브러리가 자기 폴더 기준으로 만든 경로
+print(battle.musicPath())
+
+func main()
+    print(title('끝'))
+end

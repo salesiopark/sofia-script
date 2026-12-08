@@ -1,0 +1,158 @@
+# 예제2-12 모듈 (two files)
+module geom.sf
+slots PI2 dist Vec main
+class Vec fields x= y= methods init:Vec.init add:Vec.add length:Vec.length toStr:Vec.toStr defaults Vec.<기본값>
+
+proto <main> params 0
+ 4 CLOSURE 0 P:dist
+ 4 SETMOD 0 M:dist
+22 CLOSURE 0 P:main
+22 SETMOD 0 M:main
+ 2 GETBUILTIN 0 S:math.PI
+ 2 LOADK 1 #2
+ 2 MUL 0 0 1
+ 2 SETMOD 0 M:PI2                 # const with an arithmetic value: a num, no CHKCONST
+ 9 CLASS 0 C:Vec
+ 9 SETMOD 0 M:Vec
+24 RETURN 0 1
+end
+
+proto dist params 4 in <main>
+ 5 SUB 4 2 0                      # let dx, dy: straight into the new names' registers
+ 5 SUB 5 3 1
+ 6 GETBUILTIN 6 S:math.sqrt
+ 6 MUL 7 4 4
+ 6 MUL 8 5 5
+ 6 ADD 7 7 8
+ 6 CALL 6 2 0
+ 6 RETURN 6 0
+end
+
+proto Vec.<기본값> params 1 in <main>
+10 LOADK 1 #0
+10 LOADK 2 #0
+10 SETSLOT 0 0 1
+10 SETSLOT 0 1 2
+10 RETURN 0 1
+end
+
+proto Vec.init params 3 in <main> method up class
+12 SETSLOT 0 0 1
+13 SETSLOT 0 1 2
+14 RETURN 0 1
+end
+
+proto Vec.add params 2 in <main> method up class
+15 GETMOD 2 M:Vec                 # a method reads its own class name: checked (1.7)
+15 CHKINIT 2 'Vec' 1
+15 GETSLOT 3 0 0
+15 GETFIELD 4 1 F:x               # o's class is not known
+15 ADD 3 3 4
+15 GETSLOT 4 0 1
+15 GETFIELD 5 1 F:y
+15 ADD 4 4 5
+15 CALL 2 3 0
+15 RETURN 2 0
+end
+
+proto Vec.length params 1 in <main> method up class
+16 GETMOD 1 M:dist                # geom's slot, even when called from main.sf (proto knows its module)
+16 LOADK 2 #0
+16 LOADK 3 #0
+16 GETSLOT 4 0 0
+16 GETSLOT 5 0 1
+16 CALL 1 5 0
+16 RETURN 1 0
+end
+
+proto Vec.toStr params 1 in <main> method up class
+18 LOADK 1 '('
+18 GETSLOT 2 0 0
+18 TOSTR 2 2
+18 LOADK 3 ', '
+18 GETSLOT 4 0 1
+18 TOSTR 4 4
+18 LOADK 5 ')'
+18 CONCAT 1 1 5
+18 RETURN 1 2
+end
+
+proto main params 0 in <main>
+23 GETBUILTIN 0 S:print
+23 LOADK 1 'geom 시험: '
+23 GETMOD 2 M:dist
+23 LOADK 3 #0
+23 LOADK 4 #0
+23 LOADK 5 #3
+23 LOADK 6 #4
+23 CALL 2 5 2
+23 TOSTR 2 2
+23 LOADK 3 ', '
+23 GETMOD 4 M:Vec
+23 CHKINIT 4 'Vec' 1
+23 LOADK 5 #1
+23 LOADK 6 #2
+23 CALL 4 3 2
+23 GETMETHOD 4 4 F:add
+23 GETMOD 6 M:Vec
+23 CHKINIT 6 'Vec' 1
+23 LOADK 7 #1
+23 LOADK 8 #1
+23 CALL 6 3 2
+23 CALLM 4 3 2
+23 TOSTR 4 4                      # an obj: re-enters Vec.toStr (1.12)
+23 CONCAT 1 1 4
+23 CALL 0 2 1
+24 RETURN 0 1
+end
+
+module main.sf
+slots v
+imports geom.dist geom.Vec geom.PI2
+
+proto <main> params 0
+ 5 GETBUILTIN 0 S:print
+ 5 GETIMPORT 1 I:geom.dist
+ 5 LOADK 2 #0
+ 5 LOADK 3 #0
+ 5 LOADK 4 #3
+ 5 LOADK 5 #4
+ 5 CALL 1 5 0
+ 5 CALL 0 0 1
+ 6 GETIMPORT 0 I:geom.Vec
+ 6 LOADK 1 #1
+ 6 LOADK 2 #2
+ 6 CALL 0 3 2
+ 6 GETMETHOD 0 0 F:add
+ 6 GETIMPORT 2 I:geom.Vec
+ 6 LOADK 3 #2
+ 6 LOADK 4 #2
+ 6 CALL 2 3 2
+ 6 CALLM 0 3 2
+ 6 SETMOD 0 M:v
+ 7 GETBUILTIN 0 S:print
+ 7 GETMOD 1 M:v
+ 7 GETMOD 2 M:v
+ 7 GETMETHOD 2 2 F:length
+ 7 CALLM 2 2 0
+ 7 CALL 0 0 1
+ 8 GETBUILTIN 0 S:print
+ 8 LOADK 1 '%.4f'
+ 8 GETCOLON 1 1 'format'
+ 8 GETIMPORT 3 I:geom.PI2
+ 8 CALLM 1 3 0
+ 8 CALL 0 0 1
+ 8 RETURN 0 1
+end
+
+run main.sf
+expect
+5
+(3, 4) 5
+6.2832
+endexpect
+
+run geom.sf
+expect
+geom 시험: 5, (2, 3)
+endexpect

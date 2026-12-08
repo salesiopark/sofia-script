@@ -1,0 +1,52 @@
+-- a game frame: entities with fields, method calls on self and on other objects
+class Vec
+    let x = 0
+    let y = 0
+
+    func init(x, y)
+        self.x = x
+        self.y = y
+    end
+
+    func add(o)
+        self.x += o.x
+        self.y += o.y
+    end
+
+    func len2()
+        return self.x * self.x + self.y * self.y
+    end
+end
+
+class Entity
+    let pos
+    let vel
+    let alive = true
+
+    func init(i)
+        self.pos = Vec(i, i * 2)
+        self.vel = Vec(1, -1)
+    end
+
+    func update(dt)
+        self.pos.add(self.vel)
+        if self.pos.len2() > 1e12 then
+            self.alive = false
+        end
+    end
+end
+
+let es = {}
+for i = 0, 999 do
+    es:push(Entity(i))
+end
+for frame = 1, 1000 do
+    for e in es do
+        e.update(1 / 60)
+    end
+end
+let sx = 0
+for e in es do
+    sx += e.pos.x + e.pos.y
+end
+print(sx)

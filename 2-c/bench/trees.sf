@@ -1,0 +1,31 @@
+-- allocation and the GC: binary trees of objects made and dropped
+class Node
+    let left
+    let right
+
+    func init(l, r)
+        self.left = l
+        self.right = r
+    end
+end
+
+func make(d)
+    if d == 0 then
+        return Node(nil, nil)
+    end
+    return Node(make(d - 1), make(d - 1))
+end
+
+func check(t)
+    if t.left == nil then
+        return 1
+    end
+    return 1 + check(t.left) + check(t.right)
+end
+
+let keep = make(16)
+let total = 0
+for i = 1, 20 do
+    total += check(make(14))
+end
+print(total, check(keep))

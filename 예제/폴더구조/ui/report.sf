@@ -1,0 +1,12 @@
+-- 전투 기록을 글로 만든다
+import .text.pad (left, right)         -- ui/text/pad.sf
+
+func title(s)
+    return '== {s} =='
+end
+
+func line(e)
+    let who = left(e.who, 4)
+    let hp = '{right(toStr(e.heroHp), 3)} / {right(toStr(e.slimeHp), 3)}'
+    return '{e.round}회 {who} 준 {right(toStr(e.dealt), 2)} 받은 {right(toStr(e.taken), 2)}  체력 {hp}  속도 {"%.2f":format(e.ease)}'
+end

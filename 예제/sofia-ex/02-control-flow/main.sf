@@ -1,0 +1,48 @@
+-- 02-control-flow: 조건문(if/elseif/else)과 반복문(for, while, break, continue)
+
+-- 1. 숫자 for로 FizzBuzz (1 ~ 15)
+let out = {}
+for i = 1, 15 do
+    let word = if i % 15 == 0 then 'FizzBuzz'
+        elseif i % 3 == 0 then 'Fizz'
+        elseif i % 5 == 0 then 'Buzz'
+        else toStr(i)
+    out:push(word)
+end
+print('FizzBuzz:', out:join(', '))
+
+-- 2. 간격 있는 for와 거꾸로 세기
+let evens = {}
+for n = 10, 2, -2 do
+    evens:push(toStr(n))
+end
+print('거꾸로 짝수:', evens:join(' '))
+
+-- 3. for + continue + break로 3의 배수만 합산 (합이 30 넘으면 중단)
+let sum = 0
+for k = 1, 30 do
+    if k % 3 ~= 0 then
+        continue
+    end
+    sum += k
+    if sum > 30 then
+        print('k={k}에서 합이 {sum}이 되어 중단')
+        break
+    end
+end
+
+-- 4. while로 2의 거듭제곱 세기
+let p = 1
+let pows = {}
+while p <= 64 do
+    pows:push(toStr(p))
+    p *= 2
+end
+print('2의 거듭제곱:', pows:join(' '))
+
+-- 5. 문자열의 글자마다 반복 (한글도 한 글자 단위)
+let chars = {}
+for i, ch in '소피아!' do
+    chars:push('{i}:{ch}')
+end
+print('글자 분해:', chars:join('  '))

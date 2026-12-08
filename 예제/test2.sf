@@ -1,0 +1,8 @@
+import test1 (Vec, test)
+import test1
+
+let p = Vec(0,0)
+print(p)
+print(global)
+
+test()

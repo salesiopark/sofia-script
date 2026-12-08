@@ -1,0 +1,20 @@
+-- closures: upvalue reads and writes, calling function values
+func counter(step)
+    let n = 0
+    return func()
+        n += step
+        return n
+    end
+end
+
+let cs = {}
+for i = 1, 100 do
+    cs:push(counter(i))
+end
+let s = 0
+for r = 1, 40000 do
+    for c in cs do
+        s += c()
+    end
+end
+print(s)

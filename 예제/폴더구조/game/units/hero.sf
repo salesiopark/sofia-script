@@ -1,0 +1,9 @@
+import .unit (Unit)                    -- 같은 폴더: game/units/unit.sf
+import data.stats (HERO_POWER)
+
+class Hero(Unit)
+    func init(name, hp)
+        super.init(name, hp)
+        self.power = HERO_POWER
+    end
+end

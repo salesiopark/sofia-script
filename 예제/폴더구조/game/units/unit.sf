@@ -1,0 +1,16 @@
+-- 모든 전투 단위의 부모 클래스
+class Unit
+    let name
+    let hp
+    let power = 1
+    let armor = 0
+
+    func init(name, hp)
+        self.name = name
+        self.hp = hp
+    end
+
+    func hit(dmg)
+        self.hp = math.max(self.hp - dmg, 0)
+    end
+end

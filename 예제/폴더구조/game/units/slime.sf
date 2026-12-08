@@ -1,0 +1,10 @@
+import game.units.unit (Unit)          -- 같은 파일을 프로젝트 기준으로 써도 된다(모듈은 한 번만 실행)
+import data.stats (SLIME_POWER, SLIME_ARMOR)
+
+class Slime(Unit)
+    func init(hp)
+        super.init('슬라임', hp)
+        self.power = SLIME_POWER
+        self.armor = SLIME_ARMOR
+    end
+end

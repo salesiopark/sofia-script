@@ -1,0 +1,17 @@
+-- dicts: counting with computed keys, get with a default, field access d.x, keys
+let words = {'apple', 'banana', 'cherry', 'date', 'elder', 'fig', 'grape'}
+let counts = {=}
+for i = 0, 999999 do
+    let w = words[i % 7]
+    counts[w] = counts:get(w, 0) + 1
+end
+let ks = counts:keys()
+ks:sort()
+for k in ks do
+    print(k, counts[k])
+end
+let p = {x = 1, y = 2, z = 0}
+for i = 1, 1000000 do
+    p.z = p.z + p.x * p.y
+end
+print(p.z)

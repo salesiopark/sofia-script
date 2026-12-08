@@ -1,0 +1,12 @@
+-- 06-modules: 모듈 가져오기(import, 별칭, 선택 import)와 here()
+import .mathutil as mu
+import .mathutil (avg, PI_APPROX)
+
+let scores = {72, 88, 95, 64, 91}
+let st = mu.stats(scores)
+
+print('점수:', scores)
+print('평균:', avg(scores))
+print('최소={st.min}, 최대={st.max}, 평균={st.avg}')
+print('원주율 상수:', PI_APPROX)
+print('상대 자원 경로:', here('data/scores.json'))

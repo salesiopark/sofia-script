@@ -1,0 +1,23 @@
+-- 여러 파일로 된 외부 라이브러리 fx의 진입 파일
+-- 라이브러리 안의 파일에게는 lib/fx/가 기준 폴더다: import util은 lib/fx/util.sf
+import util
+import .shaders.glow                   -- 같은 폴더 아래: lib/fx/shaders/glow.sf
+import core.color (GOLD)
+
+const ICON = here('icons/spark.png')   -- 설치하면 'lib/fx/icons/spark.png', 단독 실행이면 'icons/spark.png'
+
+func icon() return ICON end
+
+func flash(what)
+    return util.frame('{what}!', GOLD)
+end
+
+func glowOf(name)
+    return glow.of(name)
+end
+
+func main()                            -- lib/fx/main.sf를 직접 실행하면: 데모
+    print(flash('demo'))
+    print(glowOf('demo'))
+    print(icon())
+end

@@ -1,0 +1,8 @@
+apple 142858
+banana 142857
+cherry 142857
+date 142857
+elder 142857
+fig 142857
+grape 142857
+2000000

@@ -1,0 +1,171 @@
+# 예제1-8 반복 더 보기
+module main.sf
+slots steps countdown count n steps2 found
+
+proto <main> params 0
+ 2 NEWLIST 0 0
+ 2 SETMOD 0 M:steps
+ 3 LOADK 0 #0
+ 3 LOADK 1 #1
+ 3 LOADK 2 #0.25
+ 3 FORPREP 0 @a1x
+a1b:
+ 3 GETMOD 4 M:steps
+ 3 GETCOLON 4 4 'push'
+ 3 MOVE 6 3
+ 3 CALLM 4 3 1
+ 3 FORLOOP 0 @a1b
+a1x:
+ 4 GETBUILTIN 0 S:print
+ 4 GETMOD 1 M:steps
+ 4 CALL 0 2 1
+ 7 NEWLIST 0 0
+ 7 SETMOD 0 M:countdown
+ 8 LOADK 0 #3                     # loop variable n is a register (inner block), not the module slot n
+ 8 LOADK 1 #1
+ 8 LOADK 2 #-1
+ 8 FORPREP 0 @a2x
+a2b:
+ 8 GETMOD 4 M:countdown
+ 8 GETCOLON 4 4 'push'
+ 8 MOVE 6 3
+ 8 CALLM 4 3 1
+ 8 FORLOOP 0 @a2b
+a2x:
+ 9 GETBUILTIN 0 S:print
+ 9 GETMOD 1 M:countdown
+ 9 GETCOLON 1 1 'join'
+ 9 LOADK 3 ' '
+ 9 CALLM 1 3 2
+ 9 LOADK 2 '발사!'
+ 9 CALL 0 3 1
+12 LOADK 0 #0
+12 SETMOD 0 M:count
+13 LOADK 0 'banana'
+13 ITERPREP 0 1 @a3x              # a string: the record is pushed too (no iterating count)
+a3b:
+14 LOADK 5 'a'
+14 EQ 4 3 5 0
+14 TEST 4 0
+14 JMP @a3c
+14 GETMOD 4 M:count
+14 LOADK 5 #1
+14 ADD 4 4 5
+14 SETMOD 4 M:count
+a3c:
+13 ITERNEXT 0 1 @a3b
+a3x:
+13 ITEREND 0
+16 GETBUILTIN 0 S:print
+16 LOADK 1 'a의 개수'
+16 GETMOD 2 M:count
+16 CALL 0 3 1
+19 LOADK 0 #1
+19 LOADK 1 #3
+19 LOADK 2 #1
+19 FORPREP 0 @b1x
+b1b:
+20 NEWLIST 4 0                    # let row = {}: a new list every turn (register 4)
+21 LOADK 5 #1
+21 LOADK 6 #5
+21 LOADK 7 #1
+21 FORPREP 5 @b2x
+b2b:
+22 LT 9 8 3 1                     # x > y
+22 TEST 9 0
+22 JMP @b2i
+22 JMP @b2x                       # break: only the inner loop
+b2i:
+23 GETCOLON 9 4 'push'
+23 MOVE 11 8
+23 CALLM 9 3 1
+21 FORLOOP 5 @b2b
+b2x:
+25 GETBUILTIN 5 S:print
+25 GETCOLON 6 4 'join'
+25 LOADK 8 ''
+25 CALLM 6 3 0
+25 CALL 5 0 1
+19 FORLOOP 0 @b1b
+b1x:
+29 LOADK 0 #27
+29 SETMOD 0 M:n
+30 LOADK 0 #0
+30 SETMOD 0 M:steps2
+w:
+31 GETMOD 0 M:n
+31 LOADK 1 #1
+31 EQ 0 0 1 1                     # ~=
+31 TEST 0 0
+31 JMP @wx
+32 GETMOD 1 M:n                   # if expression: every branch into R0
+32 LOADK 2 #2
+32 MOD 1 1 2
+32 LOADK 2 #0
+32 EQ 1 1 2 0
+32 TEST 1 0
+32 JMP @ie
+32 GETMOD 0 M:n
+32 LOADK 1 #2
+32 IDIV 0 0 1
+32 JMP @id
+ie:
+32 LOADK 0 #3
+32 GETMOD 1 M:n
+32 MUL 0 0 1
+32 LOADK 1 #1
+32 ADD 0 0 1
+id:
+32 SETMOD 0 M:n
+33 GETMOD 0 M:steps2
+33 LOADK 1 #1
+33 ADD 0 0 1
+33 SETMOD 0 M:steps2
+31 JMP @w
+wx:
+35 GETBUILTIN 0 S:print
+35 LOADK 1 '27의 콜라츠 단계 수'
+35 GETMOD 2 M:steps2
+35 CALL 0 3 1
+38 LOADNIL 0 1                    # module slots start as "선언 전": nil is stored explicitly
+38 SETMOD 0 M:found
+39 NEWLIST 0 6
+39 LOADK 1 #4
+39 LOADK 2 #8
+39 LOADK 3 #15
+39 LOADK 4 #16
+39 LOADK 5 #23
+39 LOADK 6 #42
+39 SETLIST 0 6
+39 ITERPREP 0 2 @fx               # two names: R3 = position, R4 = element
+fb:
+40 LOADK 6 #2
+40 MOD 5 4 6
+40 LOADK 6 #1
+40 EQ 5 5 6 0
+40 TEST 5 0
+40 JMP @fc
+41 SETMOD 3 M:found
+42 JMP @fx                        # break: to ITEREND, which pops one record
+fc:
+39 ITERNEXT 0 2 @fb
+fx:
+39 ITEREND 0
+45 GETBUILTIN 0 S:print
+45 LOADK 1 '첫 홀수의 위치'
+45 GETMOD 2 M:found
+45 CALL 0 3 1
+45 RETURN 0 1
+end
+
+run main.sf
+expect
+{0, 0.25, 0.5, 0.75, 1}
+3 2 1 발사!
+a의 개수 3
+1
+12
+123
+27의 콜라츠 단계 수 111
+첫 홀수의 위치 2
+endexpect
