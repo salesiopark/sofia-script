@@ -39,16 +39,36 @@ print('열쇠를 찾은 방 {found}개')
 
 이 저장소는 언어 자체(명세, 실행기 셋, 시험, 예제)다. 편집기·IDE와 게임 화면 같은 호스트는 따로 있다.
 
-## 실행해 보기
+## 실행해 보기 (Windows)
 
-Python 3.10 이상이면 된다(외부 패키지 없음).
+[Releases](https://github.com/salesiopark/sofia-core/releases/latest)에서 `sofia-core-<버전>-win-x64.zip`을 받아 압축을 푼다. 설치할 것이 없다(Python이 들어 있다).
 
 ```
-python 0-AST-interpreter/run.py path/to/main.sf     # 기준 실행기 (AST를 바로 실행)
-python 1-bytecode/run.py path/to/main.sf            # 바이트코드로 컴파일해 실행
-python 1-bytecode/run.py --save prog.sfc main.sf    # .sfc 파일로 컴파일
-python 2-c/build.py                                 # C VM을 gcc로 빌드하고 시험을 모두 돌린다
-2-c/build/sofia prog.sfc                            # C VM으로 .sfc 실행
+sofia main.sf                  # 컴파일해서 C VM으로 실행 (프로젝트의 build/ 폴더에 .sfc를 만든다)
+sofia --ast main.sf            # 기준 실행기(AST 인터프리터)로 실행
+sofia --bytecode main.sf       # Python 바이트코드 VM으로 실행
+sofia --save prog.sfc main.sf  # 컴파일만
+sofia prog.sfc                 # 컴파일한 파일을 C VM으로 실행
+sofia --version
+```
+
+예: 압축을 푼 폴더에서 `sofia 예제\sofia-ex\01-hello-vars\main.sf`. 어느 폴더에서나 `sofia`로 부르려면 그 폴더를 PATH에 더한다.
+서명하지 않은 프로그램이라 처음 실행할 때 Windows가 "PC 보호" 경고를 띄울 수 있다("추가 정보 → 실행").
+같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-core-<버전>-win-x64.zip SHA256`.
+
+압축을 푼 폴더는 이 저장소와 같은 배치(`0-AST-interpreter/`, `1-bytecode/`, `2-c/build/sofia.exe`, `python/`)라서 IDE가 그대로 실행 도구로 쓸 수 있다.
+
+## 소스에서 실행하기
+
+Python 3.10 이상이면 된다(외부 패키지 없음). C VM은 gcc로 빌드한다.
+
+```
+python 2-c/build.py                                 # C VM을 빌드하고 시험을 모두 돌린다 (2-c/build/sofia.exe)
+python sofia.py main.sf                             # 위의 sofia 명령과 같다 (--ast, --bytecode, --save도 같다)
+python 0-AST-interpreter/run.py path/to/main.sf     # 실행기를 직접 부를 수도 있다
+python 1-bytecode/run.py --save prog.sfc main.sf
+2-c/build/sofia prog.sfc
+python tools/make_release.py --python-embed python-3.13.x-embed-amd64.zip   # 릴리스 zip 만들기 (dist/)
 ```
 
 ## 폴더
@@ -58,6 +78,8 @@ python 2-c/build.py                                 # C VM을 gcc로 빌드하�
 | [`0-AST-interpreter/`](0-AST-interpreter/README.md) | 기준 실행기(Python). 명세의 뜻을 정하고 예제 출력을 검증한다 |
 | [`1-bytecode/`](1-bytecode/README.md) | 컴파일러와 바이트코드 시제품(Python). `.sfc` 파일을 만든다 |
 | [`2-c/`](2-c/README.md) | C11 VM: 값(NaN-boxing), GC, `.sfc` 읽기·검증, 표준 라이브러리, 호스트에 넣는 C API(`include/sofia.h`) |
+| `sofia.py` | `sofia` 명령: 실행기 셋을 한 명령으로 (릴리스의 `sofia.cmd`가 부른다) |
+| `tools/make_release.py` | Windows 릴리스 zip을 만든다 |
 | [`언어명세.md`](언어명세.md) | 언어의 규칙 전부. 이 문서의 규칙만이 Sofia다 |
 | [`!설계철학.md`](!설계철학.md) | 규칙을 정할 때 번호 순서로 따지는 세 원칙 |
 | [`표준함수.md`](표준함수.md), [`표준함수모듈.md`](표준함수모듈.md) | 기본 함수(`print`, `toStr`, `pcall` …)와 모듈(`str`, `list`, `dict`, `math`, `os`, `json`, `bit`, `file`) |

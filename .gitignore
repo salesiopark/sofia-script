@@ -1,6 +1,7 @@
 # build outputs (made again by the build scripts)
 build/
 build-cmake/
+dist/
 __pycache__/
 *.pyc
 *.o
