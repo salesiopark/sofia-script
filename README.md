@@ -56,7 +56,7 @@ sofia --version
 서명하지 않은 프로그램이라 처음 실행할 때 Windows가 "PC 보호" 경고를 띄울 수 있다("추가 정보 → 실행").
 같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-script-<버전>-win-x64.zip SHA256`.
 
-압축을 푼 폴더는 이 저장소와 같은 배치(`0-AST-interpreter/`, `1-bytecode/`, `2-c/build/sofia.exe`, `python/`)라서 IDE가 그대로 실행 도구로 쓸 수 있다.
+압축을 푼 폴더는 이 저장소와 같은 배치(`0-AST-interpreter/`, `1-bytecode/`, `2-c/build/sofia.exe`, `python/`)라서 IDE가 그대로 실행 도구로 쓸 수 있다. 1.0.1부터는 설명서 세 개(`언어명세.md`, `표준함수.md`, `표준함수모듈.md`)와 여러 폴더로 나눈 예제 `예제/폴더구조/`도 들어 있다(IDE의 AI 창이 이 설명서를 읽는다). [sofia-ide 릴리스](https://github.com/salesiopark/sofia-ide/releases)는 이 zip을 `resources/runtime`에 담고 있다.
 
 ## 소스에서 실행하기
 

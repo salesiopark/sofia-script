@@ -3,7 +3,8 @@
     python tools/make_release.py --python-embed python-3.13.x-embed-amd64.zip [--out DIR]
 
 The zip has the layout of this repository, so the IDE (sofia-ide) can use the unpacked folder as its runtime:
-it looks for 0-AST-interpreter/run.py, 1-bytecode/run.py, 2-c/build/sofia.exe and python/python.exe there.
+it looks for 0-AST-interpreter/run.py, 1-bytecode/run.py, 2-c/build/sofia.exe and python/python.exe there, and its AI pane
+reads the three manuals (언어명세.md, 표준함수.md, 표준함수모듈.md) from there.
 
     sofia-script-<ver>-win-x64/
       sofia.cmd, sofia.py      the command: sofia main.sf
@@ -12,9 +13,12 @@ it looks for 0-AST-interpreter/run.py, 1-bytecode/run.py, 2-c/build/sofia.exe an
       1-bytecode/              run.py, sofiavm/
       2-c/build/sofia.exe      the C VM (build it first: python 2-c/build.py)
       예제/sofia-ex/            small programs to try
+      예제/폴더구조/             a project with modules and libraries in folders
+      언어명세.md, 표준함수.md, 표준함수모듈.md   the manuals
       LICENSE, README.txt
 
-Only files git tracks are copied (no tests, no __pycache__). SHA256SUMS.txt is written beside the zip.
+Only files git tracks are copied (no tests, no __pycache__). sofia.exe must be newer than the C sources. SHA256SUMS.txt is
+written beside the zip.
 """
 
 import argparse
@@ -26,8 +30,8 @@ import sys
 import zipfile
 
 CORE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TRACKED_DIRS = ['0-AST-interpreter/sofia', '1-bytecode/sofiavm', '예제/sofia-ex']
-TRACKED_FILES = ['0-AST-interpreter/run.py', '1-bytecode/run.py', 'sofia.py', 'LICENSE']
+TRACKED_DIRS = ['0-AST-interpreter/sofia', '1-bytecode/sofiavm', '예제/sofia-ex', '예제/폴더구조']
+TRACKED_FILES = ['0-AST-interpreter/run.py', '1-bytecode/run.py', 'sofia.py', 'LICENSE', '언어명세.md', '표준함수.md', '표준함수모듈.md']
 
 SOFIA_CMD = '@echo off\r\n"%~dp0python\\python.exe" "%~dp0sofia.py" %*\r\n'
 
@@ -55,6 +59,8 @@ README = '''SofiaScript {ver} (Windows x64)
   1-bytecode\\              컴파일러와 Python 바이트코드 VM
   2-c\\build\\sofia.exe       C VM
   예제\\sofia-ex\\            예제 프로그램
+  예제\\폴더구조\\             모듈과 라이브러리를 폴더로 나눈 프로젝트
+  언어명세.md 등            설명서 (다른 문서로 가는 링크는 아래 저장소에서 본다)
 
 문서: https://github.com/salesiopark/sofia-script  (위키: 기본 문법, 예제)
 라이선스: MIT (LICENSE)
@@ -82,6 +88,10 @@ def main():
     exe = os.path.join(CORE, '2-c', 'build', 'sofia.exe')
     if not os.path.isfile(exe):
         sys.exit('2-c/build/sofia.exe is missing: run python 2-c/build.py first')
+    sources = tracked(['2-c/src', '2-c/include'])
+    newest = max(os.path.getmtime(os.path.join(CORE, s)) for s in sources)
+    if os.path.getmtime(exe) < newest:
+        sys.exit('2-c/build/sofia.exe is older than the C sources: run python 2-c/build.py first')
     m = re.search(r'python-(\d+\.\d+\.\d+)-embed-amd64\.zip$', os.path.basename(args.python_embed))
     if not m:
         sys.exit('--python-embed: expected python-X.Y.Z-embed-amd64.zip')
