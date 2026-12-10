@@ -2,7 +2,7 @@
 
     python tools/make_release.py --python-embed python-3.13.x-embed-amd64.zip [--out DIR]
 
-The zip has the layout of this repository, so the IDE (ide-core) can use the unpacked folder as its runtime:
+The zip has the layout of this repository, so the IDE (sofia-ide) can use the unpacked folder as its runtime:
 it looks for 0-AST-interpreter/run.py, 1-bytecode/run.py, 2-c/build/sofia.exe and python/python.exe there.
 
     sofia-script-<ver>-win-x64/
