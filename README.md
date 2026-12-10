@@ -65,7 +65,8 @@ python 2-c/build.py                                 # C VM을 gcc로 빌드하�
 | [`tutorial/sofia문법.md`](tutorial/sofia문법.md) | 처음 배우는 사람을 위한 문법 튜토리얼 |
 | [`예제/`](예제/) | 예제 문서(출력까지 시험한다)와 예제 프로그램 |
 | `손컴파일/` | 바이트코드를 손으로 컴파일해 본 연습 |
-| `discussion/`, `status/` | 설계를 정한 과정과 날짜별 상태 기록 |
+| [`discussion/`](discussion/README.md) | 설계 결정 기록: 주제마다 질문, 답, 결론과 반영한 명세의 절. 다른 도구로 받은 검토는 `discussion/reviews/` |
+| `status/` | 날짜별 상태 기록 |
 
 ## 시험
 

@@ -1,4 +1,4 @@
-"""Regression cases from the Neon review of 2026-12-01 (discussion/2026-12-01-neon-rev1.md):
+"""Regression cases from the Neon review of 2026-12-01 (discussion/reviews/2026-12-01-neon-rev1.md):
 one short program for each finding that was fixed, with the whole result pinned. Written by a
 script from the programs used to reproduce the findings; regression_tests.py runs them with
 its own cases. The names carry the review's section numbers.
