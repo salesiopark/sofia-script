@@ -52,7 +52,7 @@ sofia prog.sfc                 # 컴파일한 파일을 C VM으로 실행
 sofia --version
 ```
 
-예: 압축을 푼 폴더에서 `sofia 예제\sofia-ex\01-hello-vars\main.sf`. 어느 폴더에서나 `sofia`로 부르려면 그 폴더를 PATH에 더한다.
+예: 압축을 푼 폴더에서 `sofia 예제\sofia-ex\01-hello-vars\main.sf`(명령 프롬프트). PowerShell에서는 현재 폴더의 명령 앞에 `.\`를 붙인다: `.\sofia 예제\sofia-ex\01-hello-vars\main.sf`. 어느 폴더에서나 `sofia`로 부르려면 그 폴더를 PATH에 더한다.
 서명하지 않은 프로그램이라 처음 실행할 때 Windows가 "PC 보호" 경고를 띄울 수 있다("추가 정보 → 실행").
 같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-core-<버전>-win-x64.zip SHA256`.
 
