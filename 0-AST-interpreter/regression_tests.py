@@ -592,6 +592,33 @@ CASES = [
          files={'main.sf': 'import a.b\nimport .a.b\nprint(b.n)', 'a/b.sf': 'let n = 1'},
          stage='compile',
          errors=["main.sf:2: 'b' is already declared"]),
+    dict(name='interpolation forbids line comment',
+         files={'main.sf': "print('hello {1 -- } world')"},
+         stage='compile',
+         errors=['main.sf:1: comments are not allowed inside string interpolation']),
+    dict(name='interpolation forbids block comment',
+         files={'main.sf': "print('val = {1 --[[ } ]] + 2}')"},
+         stage='compile',
+         errors=['main.sf:1: comments are not allowed inside string interpolation']),
+    dict(name='interpolation allows -- inside string literals',
+         files={'main.sf': "print('a={\"--\"} b={[[--]]} c={1 - -2}')"},
+         out='a=-- b=-- c=3'),
+    dict(name='deep nested container ==, toStr, interpolation, contains and pcall',
+         files={'main.sf': (
+             "let a = {}\n"
+             "let b = {}\n"
+             "for i = 1, 1200 do\n"
+             "    a = {a}\n"
+             "    b = {b}\n"
+             "end\n"
+             "print(a == a, a == b, {a}:contains(b))\n"
+             "let s = toStr(a)\n"
+             "print(len(s), s == '{a}')\n"
+             "let ok, eq = pcall(func() return a == b end)\n"
+             "let ok2, s2 = pcall(func() return toStr(a) end)\n"
+             "print(ok, eq, ok2, len(s2))"
+         )},
+         out='true true true\n2402 true\ntrue true true 2402'),
 ]
 
 

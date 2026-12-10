@@ -16,7 +16,7 @@ void sf_markobj(sf_State *S, sf_GC *o) {
     if (S->ngray == S->capgray) {
         uint32_t cap = S->capgray ? S->capgray * 2 : 64;
         sf_GC **g = S->capgray > UINT32_MAX / 2 || !fits(cap, sizeof(sf_GC *)) ? NULL
-                  : (sf_GC **)S->alloc(S->ud, S->gray, S->capgray * sizeof(sf_GC *), cap * sizeof(sf_GC *));
+                  : (sf_GC **)sf_auxalloc(S, S->gray, S->capgray * sizeof(sf_GC *), cap * sizeof(sf_GC *));
         if (g == NULL) {                        /* cannot grow the mark stack: marked, traversed later */
             o->marked = 2;
             S->gcoverflow = 1;
@@ -183,7 +183,7 @@ void sf_freeobj(sf_State *S, sf_GC *o) {
         FREEARR(p->upvals, p->nupvals);
         FREEARR(p->protos, p->nprotos);
         if (p->fcache != NULL)                  /* from the allocator itself (sf_vm.c site_cache) */
-            S->alloc(S->ud, p->fcache, (size_t)sf_ncache(p) * sizeof(sf_FCache), 0);
+            sf_auxalloc(S, p->fcache, (size_t)sf_ncache(p) * sizeof(sf_FCache), 0);
         if (p->classes != NULL) {
             for (i = 0; i < p->nclasses; i++) {
                 FREEARR(p->classes[i].fields, p->classes[i].nfields);

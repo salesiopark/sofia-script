@@ -265,13 +265,15 @@ class Lexer:
         j = self.skip_interp(self.i)
         if j == -2:
             self.err(UNFINISHED, start_line)
+        if j == -3:
+            self.err('comments are not allowed inside string interpolation', start_line)
         if j < 0:
             self.err("unescaped '{' in a string; write \\{ for a literal brace", start_line)
         return j
 
     def skip_interp(self, j):
         """From j, inside an interpolation: the index of its closing '}'. -1: the line or the text ends
-        first; -2: a long string in it runs over the line."""
+        first; -2: a long string in it runs over the line; -3: a comment (-- or --[[ ]]) inside {expr}."""
         s = self.src
         depth = 0
         while j < self.stop and s[j] != '\n':
@@ -281,6 +283,8 @@ class Lexer:
                 if j < 0:
                     return j
                 continue
+            if s.startswith('--', j):
+                return -3
             if s.startswith('[[', j):
                 k = s.find(']]', j + 2, self.stop)
                 if k < 0:

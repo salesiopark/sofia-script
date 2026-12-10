@@ -4,6 +4,7 @@
    Rooting rule (the stress build collects before every allocation): a value used after a later
    allocation must be a root. K() pushes it as a temporary root; each test resets the temporaries at the
    end. Values are made one statement at a time: C does not fix the order of a call's arguments. */
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -266,6 +267,29 @@ static void test_classes(void) {
     CHECK(sf_equal(S, b1, b2));                           /* the same method of the same object */
 }
 
+static void test_locale(void) {
+    static const char *const LOCS[] = {
+        "French_France.1252", "German_Germany.1252", "fr_FR.UTF-8", "de_DE.UTF-8", "fr_FR", "de_DE", NULL
+    };
+    const char *old = setlocale(LC_NUMERIC, NULL);
+    char saved[128];
+    int i;
+    if (old == NULL || strlen(old) >= sizeof saved)
+        return;
+    strcpy(saved, old);
+    for (i = 0; LOCS[i] != NULL; i++) {
+        if (setlocale(LC_NUMERIC, LOCS[i]) != NULL && localeconv()->decimal_point[0] == ',') {
+            CHECK(sf_strtod(S, "3.14", 4) == 3.14);
+            CHECK(sf_strtod(S, "0.1e0", 5) == 0.1);
+            CHECK(sf_strtod(S, "2.5,next", 3) == 2.5);
+            CHECK(sf_strtod(S, "-1.25e-2", 8) == -1.25e-2);
+            CHECK(sf_strtod(NULL, "1.0e-1", 6) == 0.1);
+            break;
+        }
+    }
+    setlocale(LC_NUMERIC, saved);
+}
+
 static void test_gc(void) {
     Counter cnt = {0, -1};
     sf_State *saved = S;
@@ -296,6 +320,7 @@ static void test_gc(void) {
     for (o = S->objects; o != NULL; o = o->next)
         live++;
     CHECK(live == 3);                           /* global, oom, s_tostr, and nothing else */
+    CHECK(sf_memused(S) == cnt.live);
     sf_close(S);
     CHECK(cnt.live == 0);                       /* every byte given back */
     S = saved;
@@ -350,6 +375,9 @@ int main(void) {
     S->ntemps = 0;
     test_classes();
     S->ntemps = 0;
+    test_locale();
+    S->ntemps = 0;
+    CHECK(sf_memused(S) == cnt.live);
     S->jmp = NULL;
     sf_close(S);
     CHECK(cnt.live == 0);

@@ -35,9 +35,15 @@ class ClassInfo:
         self.parent_known = parent_known
         self.fields = fields
         self.methods = methods
+        self._field_slots = None
 
     def all_fields(self):
         return (self.parent.all_fields() if self.parent else []) + self.fields
+
+    def field_slots(self):
+        if self._field_slots is None:
+            self._field_slots = {name: i for i, name in enumerate(self.all_fields())}
+        return self._field_slots
 
     def all_methods(self):
         return (self.parent.all_methods() if self.parent else []) + self.methods

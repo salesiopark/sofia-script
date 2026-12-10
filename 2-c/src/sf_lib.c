@@ -296,7 +296,7 @@ int sf_hostlist(sf_State *S, sf_Write w, void *ud) {
         return SF_EBAD;
     if (n == 0)
         return SF_OK;
-    v = (const sf_Str **)S->alloc(S->ud, NULL, 0, n * sizeof *v);
+    v = (const sf_Str **)sf_auxalloc(S, NULL, 0, n * sizeof *v);
     if (v == NULL)
         return SF_EMEM;
     for (i = 0; i < n; i++)
@@ -306,6 +306,6 @@ int sf_hostlist(sf_State *S, sf_Write w, void *ud) {
         w(ud, v[i]->data, v[i]->len);
         w(ud, "\n", 1);
     }
-    S->alloc(S->ud, (void *)v, n * sizeof *v, 0);
+    sf_auxalloc(S, (void *)v, n * sizeof *v, 0);
     return SF_OK;
 }

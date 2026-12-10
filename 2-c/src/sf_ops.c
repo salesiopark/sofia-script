@@ -1,6 +1,8 @@
 /* Operations on values: type names, == (명세 3.9, VM개발방향 7.3), toStr (표준함수 2), number formatting. */
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "sf_core.h"
 
@@ -355,6 +357,45 @@ int sf_fmtnum(double x, char *buf, size_t size) {
     return snprintf(buf, size, "%s", out);
 }
 
+double sf_strtod(sf_State *S, const char *s, size_t n) {
+    /* Parse a pre-checked ASCII decimal token s[0..n) regardless of LC_NUMERIC (decimal_point swap). */
+    const char *dp = localeconv()->decimal_point;
+    const char *dot;
+    char buf[512], *tmp;
+    size_t dplen, need;
+    double x;
+    int fast_dot = dp == NULL || (dp[0] == '.' && dp[1] == '\0');
+    if (fast_dot && s[n] == '\0')
+        return strtod(s, NULL);
+    dot = fast_dot ? NULL : (const char *)memchr(s, '.', n);
+    dplen = dot != NULL ? strlen(dp) : 0;
+    if (dot != NULL)
+        need = S != NULL ? sf_addsize(S, n - 1, dplen + 1) : n - 1 + dplen + 1;
+    else
+        need = S != NULL ? sf_addsize(S, n, 1) : n + 1;
+    if (need <= sizeof buf)
+        tmp = buf;
+    else {
+        if (S == NULL)
+            return strtod(s, NULL);
+        tmp = (char *)sf_realloc(S, NULL, 0, need);
+    }
+    if (dot != NULL) {
+        size_t pre = (size_t)(dot - s);
+        memcpy(tmp, s, pre);
+        memcpy(tmp + pre, dp, dplen);
+        memcpy(tmp + pre + dplen, dot + 1, n - pre - 1);
+        tmp[need - 1] = '\0';
+    } else {
+        memcpy(tmp, s, n);
+        tmp[n] = '\0';
+    }
+    x = strtod(tmp, NULL);
+    if (tmp != buf)
+        sf_free(S, tmp, need);
+    return x;
+}
+
 static const char *const KEYWORDS[] = {
     "and", "break", "class", "const", "continue", "do", "else", "elseif", "end", "false", "for", "func", "if",
     "import", "in", "let", "nil", "not", "or", "return", "self", "super", "then", "true", "while", NULL
@@ -380,34 +421,41 @@ static int is_ident(const sf_Str *k) {
 
 static void quote(sf_State *S, sf_Buf *b, const sf_Str *s) {
     /* the string as a single-quoted literal: 명세 1.8 escapes, \u{1B} for other control characters */
-    uint32_t i;
+    uint32_t i = 0;
     sf_bufadd(S, b, "'", 1);
-    for (i = 0; i < s->len; i++) {
-        unsigned char c = (unsigned char)s->data[i];
-        const char *e = NULL;
-        char hex[16];
-        switch (c) {
-        case '\\': e = "\\\\"; break;
-        case '\'': e = "\\'"; break;
-        case '\n': e = "\\n"; break;
-        case '\t': e = "\\t"; break;
-        case '\r': e = "\\r"; break;
-        case '\a': e = "\\a"; break;
-        case '\b': e = "\\b"; break;
-        case '\f': e = "\\f"; break;
-        case '\v': e = "\\v"; break;
-        case '{': e = "\\{"; break;
-        case '}': e = "\\}"; break;
-        default:
-            if (c < 32 || c == 127) {
+    while (i < s->len) {
+        uint32_t start = i;
+        while (i < s->len) {
+            unsigned char c = (unsigned char)s->data[i];
+            if (c < 32 || c == 127 || c == '\\' || c == '\'' || c == '{' || c == '}')
+                break;
+            i++;
+        }
+        if (i > start)
+            sf_bufadd(S, b, s->data + start, i - start);
+        if (i < s->len) {
+            unsigned char c = (unsigned char)s->data[i++];
+            const char *e;
+            char hex[16];
+            switch (c) {
+            case '\\': e = "\\\\"; break;
+            case '\'': e = "\\'"; break;
+            case '\n': e = "\\n"; break;
+            case '\t': e = "\\t"; break;
+            case '\r': e = "\\r"; break;
+            case '\a': e = "\\a"; break;
+            case '\b': e = "\\b"; break;
+            case '\f': e = "\\f"; break;
+            case '\v': e = "\\v"; break;
+            case '{': e = "\\{"; break;
+            case '}': e = "\\}"; break;
+            default:
                 snprintf(hex, sizeof hex, "\\u{%X}", c);
                 e = hex;
+                break;
             }
-        }
-        if (e != NULL)
             sf_bufaddc(S, b, e);
-        else
-            sf_bufadd(S, b, (const char *)&s->data[i], 1);
+        }
     }
     sf_bufadd(S, b, "'", 1);
 }

@@ -113,8 +113,9 @@ int sf_hostlist(sf_State *S, sf_Write w, void *ud);
 /* ---------------------------------------------------------------- running */
 
 /* Reads (and checks: 바이트코드.md 5·6장) a compiled program, then runs it: every module, then the start
-   file's main (명세 7.6). The program stays loaded for its callbacks. SF_OK or SF_ERROR; SF_EBAD from
-   inside a host function. */
+   file's main (명세 7.6). The program stays loaded for its callbacks. Calling sf_runbytecode again on the
+   same state loads and runs the new program alongside the existing global dict (earlier closures kept via
+   sf_ref keep their own module and imports). SF_OK or SF_ERROR; SF_EBAD from inside a host function. */
 int sf_runbytecode(sf_State *S, const void *data, size_t size);
 
 /* ---------------------------------------------------------------- values

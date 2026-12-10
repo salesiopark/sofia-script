@@ -964,7 +964,7 @@ static SF_NOINLINE sf_FCache *new_site_caches(sf_State *S, sf_Proto *p, int64_t 
     int w;
     if (p->nocache || n == 0)
         return NULL;
-    p->fcache = (sf_FCache *)S->alloc(S->ud, NULL, 0, (size_t)n * sizeof(sf_FCache));
+    p->fcache = (sf_FCache *)sf_auxalloc(S, NULL, 0, (size_t)n * sizeof(sf_FCache));
     if (p->fcache == NULL) {
         p->nocache = 1;
         return NULL;
@@ -1621,12 +1621,12 @@ static uint32_t execute(sf_State *S) {
             poprecord(S);
             VMNEXT;
         VMCASE(NEWLIST): {
-            sf_List *l = sf_newlist(S, 0);
+            sf_List *l = sf_newlist(S, (uint32_t)b);
             R(a) = sf_vlist(l);
             VMNEXT;
         }
         VMCASE(NEWDICT): {
-            sf_Dict *d = sf_newdict(S, 0);
+            sf_Dict *d = sf_newdict(S, (uint32_t)b);
             R(a) = sf_vdict(d);
             VMNEXT;
         }

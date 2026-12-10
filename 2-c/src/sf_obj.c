@@ -134,6 +134,8 @@ sf_Value sf_listremove(sf_List *l, uint32_t i) {
 
 /* ---------------------------------------------------------------- dicts */
 
+static void rebuild(sf_State *S, sf_Dict *d, uint64_t want);
+
 sf_Dict *sf_newdict(sf_State *S, uint32_t cap) {
     sf_Dict *d = (sf_Dict *)sf_newgc(S, SF_ODICT, sizeof(sf_Dict));
     d->ents = NULL;
@@ -142,7 +144,8 @@ sf_Dict *sf_newdict(sf_State *S, uint32_t cap) {
     d->isize = 0;
     d->iterating = 0;
     d->locked = 0;
-    (void)cap;
+    if (cap > 0)
+        rebuild(S, d, cap);
     return d;
 }
 

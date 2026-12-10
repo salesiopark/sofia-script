@@ -634,7 +634,7 @@ def test_misc(verbose):
     import types
     v = VM('.', out=io.StringIO())
     order = []
-    v.run = lambda cl, args, **kw: order.append(cl.proto.k)
+    v.run = lambda cl, args, *a, **kw: order.append(cl.proto.k)
     chain = [types.SimpleNamespace(executed=False, is_builtin=False, deps=[],
                                    proto=types.SimpleNamespace(name='', module=None, k=k)) for k in range(5000)]
     for a, b in zip(chain, chain[1:]):

@@ -127,12 +127,73 @@ class Analysis:
         self.chk = set()
         self.chkw = set()
         self.needs_uninit = set()
+        self.early_init = set()
         self.decl_loops = {}
         self.loops = {}           # id(loop node) -> Loop
         self.funcs = []           # stack of (key, hoisted)
         self.loop_stack = []
 
+    def compute_early_init(self, module_block):
+        """Top-level declarations provably initialized before any user code can run or a runtime error
+        can abort the module body (used to skip redundant CHKINIT without changing semantics)."""
+        early = self.early_init
+        early_num = set()
+
+        def is_num(e):
+            while isinstance(e, A.Paren):
+                e = e.expr
+            if isinstance(e, A.Number):
+                return True
+            if isinstance(e, A.Name):
+                return e.decl in early_num
+            if isinstance(e, A.UnOp):
+                return e.op == '-' and is_num(e.operand)
+            if isinstance(e, A.BinOp):
+                return e.op in ('+', '-', '*') and is_num(e.left) and is_num(e.right)
+            return False
+
+        def is_pure(e):
+            while isinstance(e, A.Paren):
+                e = e.expr
+            if isinstance(e, (A.Nil, A.TrueLit, A.FalseLit, A.Number, A.String, A.Func)):
+                return True
+            if isinstance(e, A.Name):
+                return e.decl in early
+            if isinstance(e, A.UnOp):
+                return (e.op == 'not' and is_pure(e.operand)) or (e.op == '-' and is_num(e.operand))
+            if isinstance(e, A.BinOp):
+                return e.op in ('+', '-', '*') and is_num(e.left) and is_num(e.right)
+            if isinstance(e, A.ListLit):
+                return all(is_pure(x) for x in e.items)
+            if isinstance(e, A.DictLit):
+                return (all(isinstance(k, str) for k in e.keys)
+                        and len(e.keys) == len(set(e.keys))
+                        and all(is_pure(v) for v in e.values))
+            return False
+
+        for st in module_block.stats:
+            t = type(st)
+            if t is A.Import or t is A.FuncDecl:
+                continue
+            if t is A.ClassDecl:
+                if st.parent is None or (isinstance(st.parent, A.Name)
+                                         and st.parent.decl in early and st.parent.decl.kind == 'class'):
+                    early.add(st.decl)
+                    continue
+                break
+            if t is A.Local:
+                if all(is_pure(x) for x in st.exprs):
+                    if (len(st.decls) == 1 and len(st.exprs) == 1
+                            and st.decls[0] is not None and st.decls[0].kind == 'const'
+                            and is_num(st.exprs[0])):
+                        early_num.add(st.decls[0])
+                    early.update(d for d in st.decls if d is not None)
+                    continue
+                break
+            break
+
     def run(self, module_block):
+        self.compute_early_init(module_block)
         self.funcs.append(('module', False))
         self.block(module_block)
         self.funcs.pop()
@@ -151,7 +212,7 @@ class Analysis:
             return
         marks = self.chk if read else self.chkw
         if d.scope is not None and d.scope.kind == 'module':
-            if d.kind in ('let', 'const') and any(h for _, h in self.funcs[1:]):
+            if d.kind in ('let', 'const') and d not in self.early_init and any(h for _, h in self.funcs[1:]):
                 marks.add(id(node))
             return
         own = self.owner.get(d)
@@ -543,6 +604,8 @@ class Compiler:
         return 'up', fs.upmap[d]
 
     def class_needs_check(self, d, kind):
+        if kind == 'mod' and d in self.an.early_init:
+            return False
         return not (kind in ('reg', 'mod') and d in self.fs.init_classes)
 
     def local_reg(self, e):
@@ -806,10 +869,10 @@ class Compiler:
             fs = fs.parent
         if fs is None or fs.class_info is None or not fs.class_info.fully_known():
             return None
-        names = fs.class_info.all_fields()
-        if field.name not in names or names.index(field.name) > MAX_C:
+        slot = fs.class_info.field_slots().get(field.name)
+        if slot is None or slot > MAX_C:
             return None                     # past slot 255: by name (GETFIELD), 4.3
-        return names.index(field.name)
+        return slot
 
     def s_CompoundAssign(self, st):
         t = st.target
@@ -1096,11 +1159,11 @@ class Compiler:
         name (slot past 255, or a layout decided at run time) take field sites, so after 128 of them the
         compiler starts another function. An object can have any number of fields (명세 8.7)."""
         known = st.info.fully_known()
-        names = st.info.all_fields() if known else None
+        slots = st.info.field_slots() if known else None
         items = [f for f in st.fields if f.exprs]       # one declaration is one unit, like a let (명세 5.4)
         chunks, cur, byname = [], [], 0
         for f in items:
-            need = sum(1 for n in f.names[:self.default_count(f)] if not known or names.index(n) > MAX_C)
+            need = sum(1 for n in f.names[:self.default_count(f)] if not known or slots[n] > MAX_C)
             if cur and need and byname + need > self.DEFAULT_SITES:
                 chunks.append(cur)
                 cur, byname = [], 0
@@ -1131,7 +1194,7 @@ class Compiler:
         self.fs = fs
         saved_line = self.last_line
         known = st.info.fully_known()
-        names = st.info.all_fields() if known else None
+        slots = st.info.field_slots() if known else None
         for f in items:
             want = self.default_count(f)
             base = fs.freereg
@@ -1140,8 +1203,9 @@ class Compiler:
                 self.alloc(base + want - fs.freereg)
             for i, n in enumerate(f.names[:want]):
                 line = f.exprs[min(i, len(f.exprs) - 1)].line
-                if known and names.index(n) <= MAX_C:
-                    self.emit('SETSLOT', 0, names.index(n), base + i, line=line)
+                slot = slots[n] if known else None
+                if known and slot <= MAX_C:
+                    self.emit('SETSLOT', 0, slot, base + i, line=line)
                 else:
                     self.emit('SETFIELD', 0, self.field_site(n), base + i, line=line)
             fs.freereg = fs.nactive

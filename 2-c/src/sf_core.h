@@ -373,7 +373,7 @@ typedef int (*sf_ToStrHook)(sf_State *S, sf_Obj *o, sf_Str **out);   /* obj toSt
 struct sf_State {
     sf_Alloc alloc;
     void *ud;
-    size_t bytes, next_gc;
+    size_t bytes, aux_bytes, next_gc;
     sf_GC *objects;
     sf_Value *temps;            /* values C code holds across allocations */
     uint32_t ntemps, captemps;
@@ -442,6 +442,16 @@ struct sf_State {
 /* memory (sf_state.c) */
 void *sf_realloc(sf_State *S, void *p, size_t oldsize, size_t newsize);
 #define sf_free(S, p, size) sf_realloc((S), (p), (size), 0)
+/* non-GC auxiliary memory (gray stack, field caches, file buffers): tracked for sf_memused without
+   triggering GC or affecting S->bytes >= S->next_gc pacing */
+static inline void *sf_auxalloc(sf_State *S, void *p, size_t oldsize, size_t newsize) {
+    void *q = S->alloc(S->ud, p, oldsize, newsize);
+    if (newsize == 0)
+        S->aux_bytes -= oldsize;
+    else if (q != NULL)
+        S->aux_bytes += newsize - oldsize;
+    return q;
+}
 sf_GC *sf_newgc(sf_State *S, int type, size_t size);
 size_t sf_mulsize(sf_State *S, size_t n, size_t size);         /* n * size, or 'not enough memory' */
 size_t sf_addsize(sf_State *S, size_t a, size_t b);            /* a + b, or 'not enough memory' */
@@ -529,6 +539,7 @@ int sf_equal(sf_State *S, sf_Value a, sf_Value b);              /* == (명세 3.
 sf_Str *sf_tostr(sf_State *S, sf_Value v);                      /* toStr (표준함수 2) */
 int sf_fmtnum(double x, char *buf, size_t size);                /* '%.14g', inf, -inf, nan */
 int sf_exactdigits(double x, char *digits, int *X);             /* exact digits of |x| (digits: 800) */
+double sf_strtod(sf_State *S, const char *s, size_t n);         /* locale-independent strtod on '.' token */
 
 /* a growing byte buffer (not GC memory) */
 typedef struct sf_Buf {

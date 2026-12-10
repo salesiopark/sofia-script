@@ -559,7 +559,7 @@ int sf_runbytecode(sf_State *S, const void *data, size_t size) {
 /* ---------------------------------------------------------------- values */
 
 size_t sf_memused(sf_State *S) {
-    return S->bytes;
+    return S->bytes + S->aux_bytes;
 }
 
 size_t sf_listlen(sf_Value v) {

@@ -148,8 +148,7 @@ def is_ident(k):
     return all(c.isascii() and (c.isalnum() or c == '_') for c in k)
 
 
-def to_str(interp, v, active=None, inner=False):
-    """toStr (표준함수 2). `interp` is needed to call obj toStr methods."""
+def _to_str_scalar(interp, v, inner):
     if v is None:
         return 'nil'
     if v is True:
@@ -160,28 +159,6 @@ def to_str(interp, v, active=None, inner=False):
         return fmt_num(v)
     if isinstance(v, str):
         return quote(v) if inner else v
-    if isinstance(v, (SList, SDict)):
-        if active is None:
-            active = set()
-        if id(v) in active:
-            return '{...}'
-        active.add(id(v))
-        v.iterating += 1                # writing it is looping over it: an obj's toStr() inside cannot
-        try:                            # change its length (명세 3.4, 3.5; 표준함수 2)
-            if isinstance(v, SList):
-                if not v.items:
-                    return '{}'
-                return '{' + ', '.join(to_str(interp, x, active, True) for x in v.items) + '}'
-            if not v.d:
-                return '{=}'
-            parts = []
-            for k, x in v.d.items():
-                key = k if is_ident(k) else '[' + quote(k) + ']'
-                parts.append(f'{key} = {to_str(interp, x, active, True)}')
-            return '{' + ', '.join(parts) + '}'
-        finally:
-            v.iterating -= 1
-            active.discard(id(v))
     if isinstance(v, SObj):
         m = v.cls.methods.get('toStr')
         if m is not None:
@@ -198,36 +175,134 @@ def to_str(interp, v, active=None, inner=False):
     return str(v)
 
 
-def equal(a, b, pairs=None):
-    if a is b:
-        if isinstance(a, float):
-            return a == a
-        if isinstance(a, (SList, SDict)):
-            pass            # still compare contents (nan inside)
+def to_str(interp, v, active=None, inner=False):
+    """toStr (표준함수 2). Iterative over nested lists/dicts to match C sf_tostr without recursion limits."""
+    if not isinstance(v, (SList, SDict)):
+        return _to_str_scalar(interp, v, inner)
+    if active is None:
+        active = set()
+    out = []
+    frames = []
+
+    def open_container(c):
+        if id(c) in active:
+            out.append('{...}')
+            return
+        if isinstance(c, SList):
+            if not c.items:
+                out.append('{}')
+                return
+            active.add(id(c))
+            c.iterating += 1            # writing it is looping over it: an obj's toStr() inside cannot
+            out.append('{')             # change its length (명세 3.4, 3.5; 표준함수 2)
+            frames.append([c, True, None, 0])
         else:
-            return True
-    ta, tb = type_name(a), type_name(b)
-    if ta != tb:
-        return False
-    if ta in ('nil', 'bool', 'num', 'str'):
-        return a == b
-    if ta == 'list' or ta == 'dict':
-        if pairs is None:
-            pairs = set()
-        key = (id(a), id(b))
-        if key in pairs:
-            return True
-        pairs.add(key)
-        if ta == 'list':
-            if len(a.items) != len(b.items):
-                return False
-            return all(equal(x, y, pairs) for x, y in zip(a.items, b.items))
-        if len(a.d) != len(b.d):
+            if not c.d:
+                out.append('{=}')
+                return
+            active.add(id(c))
+            c.iterating += 1
+            out.append('{')
+            frames.append([c, False, list(c.d.keys()), 0])
+
+    try:
+        open_container(v)
+        while frames:
+            fr = frames[-1]
+            c = fr[0]
+            if fr[1]:
+                idx = fr[3]
+                if idx >= len(c.items):
+                    out.append('}')
+                    c.iterating -= 1
+                    active.discard(id(c))
+                    frames.pop()
+                    continue
+                if idx > 0:
+                    out.append(', ')
+                fr[3] = idx + 1
+                x = c.items[idx]
+            else:
+                keys = fr[2]
+                idx = fr[3]
+                if idx >= len(keys):
+                    out.append('}')
+                    c.iterating -= 1
+                    active.discard(id(c))
+                    frames.pop()
+                    continue
+                if idx > 0:
+                    out.append(', ')
+                k = keys[idx]
+                fr[3] = idx + 1
+                key = k if is_ident(k) else '[' + quote(k) + ']'
+                out.append(f'{key} = ')
+                x = c.d[k]
+            if isinstance(x, (SList, SDict)):
+                open_container(x)
+            else:
+                out.append(_to_str_scalar(interp, x, True))
+    finally:
+        while frames:
+            c = frames.pop()[0]
+            c.iterating -= 1
+            active.discard(id(c))
+    return ''.join(out)
+
+
+def equal(a, b, pairs=None):
+    if not isinstance(a, (SList, SDict)) and not isinstance(b, (SList, SDict)):
+        if a is b:
+            return a == a if isinstance(a, float) else True
+        ta, tb = type_name(a), type_name(b)
+        if ta != tb:
             return False
-        for k, x in a.d.items():
-            if k not in b.d or not equal(x, b.d[k], pairs):
+        if ta in ('nil', 'bool', 'num', 'str'):
+            return a == b
+        if isinstance(a, BoundMethod) and isinstance(b, BoundMethod):
+            return a.obj is b.obj and a.method is b.method
+        return a is b
+    if pairs is None:
+        pairs = set()
+    stack = [(a, b)]
+    while stack:
+        x, y = stack.pop()
+        if x is y:
+            if isinstance(x, float):
+                if x != x:
+                    return False
+                continue
+            if not isinstance(x, (SList, SDict)):
+                continue
+        tx, ty = type_name(x), type_name(y)
+        if tx != ty:
+            return False
+        if tx in ('nil', 'bool', 'num', 'str'):
+            if x != y:
                 return False
-        return True
-    if isinstance(a, BoundMethod) and isinstance(b, BoundMethod):
-        return a.obj is b.obj and a.method is b.method
-    return a is b
+        elif tx == 'list':
+            key = (id(x), id(y))
+            if key in pairs:
+                continue
+            if len(x.items) != len(y.items):
+                return False
+            pairs.add(key)
+            for xi, yi in zip(x.items, y.items):
+                stack.append((xi, yi))
+        elif tx == 'dict':
+            key = (id(x), id(y))
+            if key in pairs:
+                continue
+            if len(x.d) != len(y.d):
+                return False
+            pairs.add(key)
+            for k, xv in x.d.items():
+                if k not in y.d:
+                    return False
+                stack.append((xv, y.d[k]))
+        elif isinstance(x, BoundMethod) and isinstance(y, BoundMethod):
+            if not (x.obj is y.obj and x.method is y.method):
+                return False
+        elif x is not y:
+            return False
+    return True

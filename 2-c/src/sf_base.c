@@ -203,7 +203,7 @@ static int int_value(const char *s, size_t n, int base, double *out) {
     return 1;
 }
 
-static int parse_num(const char *s, size_t n, int base, double *out) {
+static int parse_num(sf_State *S, const char *s, size_t n, int base, double *out) {
     size_t a = 0, b = n;
     while (a < b && is_space(s[a]))
         a++;
@@ -212,8 +212,8 @@ static int parse_num(const char *s, size_t n, int base, double *out) {
     s += a;
     n = b - a;
     if (base == 0) {
-        if (dec_match(s, n)) {                  /* strtod stops where the checked token stops */
-            *out = strtod(s, NULL);
+        if (dec_match(s, n)) {
+            *out = sf_strtod(S, s, n);
             return 1;
         }
         {                                       /* [+-]?0[xX][0-9a-fA-F]+\Z */
@@ -269,7 +269,7 @@ static uint32_t b_toNum(sf_State *S, sf_Call *c) {
             sf_rterror(S, "argument 2 of toNum must be from 2 to 36 (got %I)", b);
         base = (int)b;
     }
-    return ret1(S, c, parse_num(s->data, s->len, base, &v) ? sf_vnum(v) : SF_NIL);
+    return ret1(S, c, parse_num(S, s->data, s->len, base, &v) ? sf_vnum(v) : SF_NIL);
 }
 
 /* ---------------------------------------------------------------- the rest */

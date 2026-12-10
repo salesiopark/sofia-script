@@ -56,20 +56,30 @@ typedef struct SysPath {
     size_t size;                    /* bytes from the host's allocator (0: c is the caller's own string) */
 } SysPath;
 
+static void sp_free(sf_State *S, SysPath *sp);
+
 static void sp_make(sf_State *S, SysPath *sp, const char *s, size_t n, const char *tail) {
     size_t t = tail != NULL ? strlen(tail) : 0, k;
 #ifdef _WIN32
-    int m = n > 0 && n < 0x10000000 ? MultiByteToWideChar(CP_UTF8, 0, s, (int)n, NULL, 0) : 0;
-    if (m < 0)
-        m = 0;
+    int m = 0;
+    if (n > 0) {
+        if (n >= 0x10000000)
+            sf_throw(S, S->oom);
+        m = MultiByteToWideChar(CP_UTF8, 0, s, (int)n, NULL, 0);
+        if (m <= 0)
+            sf_throw(S, S->oom);
+    }
     sp->size = ((size_t)m + t + 1) * sizeof(wchar_t);
-    sp->w = (wchar_t *)S->alloc(S->ud, NULL, 0, sp->size);
+    sp->w = (wchar_t *)sf_auxalloc(S, NULL, 0, sp->size);
     if (sp->w == NULL)
         sf_throw(S, S->oom);
-    if (m > 0)
+    if (m > 0) {
         m = MultiByteToWideChar(CP_UTF8, 0, s, (int)n, sp->w, m);
-    if (m < 0)
-        m = 0;
+        if (m <= 0) {
+            sp_free(S, sp);
+            sf_throw(S, S->oom);
+        }
+    }
     for (k = 0; k < t; k++)
         sp->w[m + k] = (wchar_t)tail[k];
     sp->w[m + t] = 0;
@@ -79,8 +89,8 @@ static void sp_make(sf_State *S, SysPath *sp, const char *s, size_t n, const cha
         sp->size = 0;
         return;
     }
-    sp->size = n + t + 1;
-    sp->c = (char *)S->alloc(S->ud, NULL, 0, sp->size);
+    sp->size = sf_addsize(S, n, t + 1);
+    sp->c = (char *)sf_auxalloc(S, NULL, 0, sp->size);
     if (sp->c == NULL)
         sf_throw(S, S->oom);
     memcpy(sp->c, s, n);
@@ -93,9 +103,9 @@ static void sp_make(sf_State *S, SysPath *sp, const char *s, size_t n, const cha
 static void sp_free(sf_State *S, SysPath *sp) {
     if (sp->size > 0)
 #ifdef _WIN32
-        S->alloc(S->ud, sp->w, sp->size, 0);
+        sf_auxalloc(S, sp->w, sp->size, 0);
 #else
-        S->alloc(S->ud, sp->c, sp->size, 0);
+        sf_auxalloc(S, sp->c, sp->size, 0);
 #endif
     sp->size = 0;
 }
@@ -324,11 +334,11 @@ static int slurp(sf_State *S, const sf_Str *p, ReadJob *j) {
         size_t want, r;
         if (j->len == j->cap) {
             size_t cap = j->cap == 0 ? 4096 : j->cap > (READ_MAX + 1) / 2 ? READ_MAX + 1 : j->cap * 2;
-            char *q = j->cap < READ_MAX + 1 ? (char *)S->alloc(S->ud, j->buf, j->cap, cap) : NULL;
+            char *q = j->cap < READ_MAX + 1 ? (char *)sf_auxalloc(S, j->buf, j->cap, cap) : NULL;
             if (q == NULL) {
                 fclose(f);
                 if (j->buf != NULL)
-                    S->alloc(S->ud, j->buf, j->cap, 0);
+                    sf_auxalloc(S, j->buf, j->cap, 0);
                 j->buf = NULL;
                 j->cap = j->len = 0;
                 sf_throw(S, S->oom);
@@ -348,7 +358,7 @@ static int slurp(sf_State *S, const sf_Str *p, ReadJob *j) {
     }
     fclose(f);
     if (j->len > READ_MAX) {
-        S->alloc(S->ud, j->buf, j->cap, 0);
+        sf_auxalloc(S, j->buf, j->cap, 0);
         j->buf = NULL;
         j->cap = j->len = 0;
         sf_throw(S, S->oom);
@@ -387,14 +397,14 @@ static uint32_t read_file(sf_State *S, sf_Call *c, int text) {
         e = -1;
     if (e != 0) {
         if (j.buf != NULL)
-            S->alloc(S->ud, j.buf, j.cap, 0);
+            sf_auxalloc(S, j.buf, j.cap, 0);
         if (e < 0)
             sf_rterror(S, "cannot read '%S' as text: it is not UTF-8; use file.readBytes", p);
         sf_rterror(S, "cannot read '%S': %s", p, reason(e));
     }
     err = sf_protect(S, read_body, &j);
     if (j.buf != NULL)
-        S->alloc(S->ud, j.buf, j.cap, 0);       /* freed on every way out */
+        sf_auxalloc(S, j.buf, j.cap, 0);        /* freed on every way out */
     if (err)
         sf_rethrow(S);
     r = sf_ret1(S, c, j.out);

@@ -16,7 +16,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import sofiavm                                     # noqa: E402
-from sofia import project_root, start_file        # noqa: E402
+from sofia import project_root, start_file, run_big_stack        # noqa: E402
 from sofia.errors import CompileErrors             # noqa: E402
 from sofia.console import ConsoleHost              # noqa: E402
 from sofiavm.vm import VM                          # noqa: E402
@@ -31,43 +31,55 @@ def host():
 
 
 def listing(path):
-    root, rel = start_file(path)
-    vm = VM(root, out=io.StringIO())
-    host().setup(vm)                                 # same host as running and saving: input is known
-    try:
-        vm.compile_program(rel)                      # the same checks, names and limits as running (7.3, 8.7)
-    except CompileErrors as e:
+    rc = [0]
+
+    def body():
+        root, rel = start_file(path)
+        vm = VM(root, out=io.StringIO())
+        host().setup(vm)                                 # same host as running and saving: input is known
+        try:
+            vm.compile_program(rel)                      # the same checks, names and limits as running (7.3, 8.7)
+        except CompileErrors as e:
+            for w in vm.warnings:
+                print('warning:', w, file=sys.stderr)
+            for err in e.errors:
+                print(err, file=sys.stderr)
+            rc[0] = 1
+            return
         for w in vm.warnings:
             print('warning:', w, file=sys.stderr)
-        for err in e.errors:
-            print(err, file=sys.stderr)
-        return 1
-    for w in vm.warnings:
-        print('warning:', w, file=sys.stderr)
-    for m in vm.modules.values():
-        if not m.is_builtin and m.ast is not None:
-            print(module_listing(m))
-    return 0
+        for m in vm.modules.values():
+            if not m.is_builtin and m.ast is not None:
+                print(module_listing(m))
+
+    run_big_stack(body)
+    return rc[0]
 
 
 def save(out_path, path):
-    root, rel = start_file(path)
-    vm = VM(root, out=io.StringIO())
-    host().setup(vm)                                 # the host API the file is built for (5장)
-    try:
-        data = vm.compile_program(rel)
-    except CompileErrors as e:
+    rc = [0]
+
+    def body():
+        root, rel = start_file(path)
+        vm = VM(root, out=io.StringIO())
+        host().setup(vm)                                 # the host API the file is built for (5장)
+        try:
+            data = vm.compile_program(rel)
+        except CompileErrors as e:
+            for w in vm.warnings:
+                print('warning:', w, file=sys.stderr)
+            for err in e.errors:
+                print(err, file=sys.stderr)
+            rc[0] = 1
+            return
         for w in vm.warnings:
             print('warning:', w, file=sys.stderr)
-        for err in e.errors:
-            print(err, file=sys.stderr)
-        return 1
-    for w in vm.warnings:
-        print('warning:', w, file=sys.stderr)
-    with open(out_path, 'wb') as f:
-        f.write(data)
-    print(f'{out_path}: {len(data):,} bytes')
-    return 0
+        with open(out_path, 'wb') as f:
+            f.write(data)
+        print(f'{out_path}: {len(data):,} bytes')
+
+    run_big_stack(body)
+    return rc[0]
 
 
 def main(argv):

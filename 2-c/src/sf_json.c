@@ -32,7 +32,7 @@ static int round_trips(const char *d, int n, int X, double x) {
     for (i = 1; i < n; i++)
         buf[k++] = d[i];
     k += snprintf(buf + k, sizeof buf - (size_t)k, "e%d", X);
-    return strtod(buf, NULL) == x;
+    return sf_strtod(NULL, buf, (size_t)k) == x;
 }
 
 static int shortest(double ax, char *out, int *X) {
@@ -149,26 +149,36 @@ typedef struct Enc {
 } Enc;
 
 static void enc_str(sf_State *S, sf_Buf *b, const sf_Str *s) {
-    uint32_t i;
+    uint32_t i = 0;
     put(S, b, "\"", 1);
-    for (i = 0; i < s->len; i++) {
-        unsigned char ch = (unsigned char)s->data[i];
-        char e[8];
-        if (ch == '"')
-            put(S, b, "\\\"", 2);
-        else if (ch == '\\')
-            put(S, b, "\\\\", 2);
-        else if (ch == '\n')
-            put(S, b, "\\n", 2);
-        else if (ch == '\t')
-            put(S, b, "\\t", 2);
-        else if (ch == '\r')
-            put(S, b, "\\r", 2);
-        else if (ch < 32 || ch == 127) {
-            snprintf(e, sizeof e, "\\u%04x", ch);
-            put(S, b, e, 6);
-        } else
-            put(S, b, (const char *)&s->data[i], 1);
+    while (i < s->len) {
+        uint32_t start = i;
+        while (i < s->len) {
+            unsigned char ch = (unsigned char)s->data[i];
+            if (ch == '"' || ch == '\\' || ch < 32 || ch == 127)
+                break;
+            i++;
+        }
+        if (i > start)
+            put(S, b, s->data + start, i - start);
+        if (i < s->len) {
+            unsigned char ch = (unsigned char)s->data[i++];
+            char e[8];
+            if (ch == '"')
+                put(S, b, "\\\"", 2);
+            else if (ch == '\\')
+                put(S, b, "\\\\", 2);
+            else if (ch == '\n')
+                put(S, b, "\\n", 2);
+            else if (ch == '\t')
+                put(S, b, "\\t", 2);
+            else if (ch == '\r')
+                put(S, b, "\\r", 2);
+            else {
+                snprintf(e, sizeof e, "\\u%04x", ch);
+                put(S, b, e, 6);
+            }
+        }
     }
     put(S, b, "\"", 1);
 }
@@ -478,7 +488,6 @@ static int is_dig(char ch) {
 static sf_Value number(Dec *d, int64_t i, int64_t *next) {
     /* Decoder.number: -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)? as far as it goes */
     int64_t j = i, n = d->n;
-    char buf[512], *tmp;
     double x;
     if (j < n && d->s[j] == '-')
         j++;
@@ -505,12 +514,7 @@ static sf_Value number(Dec *d, int64_t i, int64_t *next) {
             j = k;
         }
     }
-    tmp = j - i < (int64_t)sizeof buf ? buf : (char *)sf_realloc(d->S, NULL, 0, (size_t)(j - i) + 1);
-    memcpy(tmp, d->s + i, (size_t)(j - i));
-    tmp[j - i] = 0;
-    x = strtod(tmp, NULL);                      /* Python float(text) */
-    if (tmp != buf)
-        sf_free(d->S, tmp, (size_t)(j - i) + 1);
+    x = sf_strtod(d->S, d->s + i, (size_t)(j - i));   /* Python float(text), locale-independent */
     *next = j;
     return sf_vnum(x);
 }

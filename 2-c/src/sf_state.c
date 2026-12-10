@@ -31,6 +31,7 @@ sf_State *sf_newstate(sf_Alloc alloc, void *ud) {
     memset(S, 0, sizeof *S);
     S->alloc = alloc;
     S->ud = ud;
+    S->aux_bytes = sizeof(sf_State);
     S->next_gc = SF_GC_FIRST;
     S->freeref = -1;
     S->nogc = 1;

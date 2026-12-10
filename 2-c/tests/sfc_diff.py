@@ -15,8 +15,10 @@
    instruction word). Both must refuse a file with the same message, or both accept it and read it the same.
 """
 
+import hashlib
 import io
 import os
+import pickle
 import random
 import struct
 import subprocess
@@ -350,8 +352,41 @@ def data_files(root):
     return out
 
 
+def corpus_fingerprint():
+    """SHA-256 of every Python source, example and spec file that collect() reads."""
+    core = os.path.normpath(os.path.join(ROOT, '..'))
+    h = hashlib.sha256(b'sofia-corpus-v1\0')
+    files = [os.path.abspath(__file__), os.path.join(core, '언어명세.md')]
+    for sub, exts in (('0-AST-interpreter', ('.py',)), ('1-bytecode', ('.py',)), ('예제', ('.md',))):
+        base = os.path.join(core, sub)
+        for d, dirs, names in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if x not in ('__pycache__', 'build'))
+            for n in sorted(names):
+                if n.endswith(exts):
+                    files.append(os.path.join(d, n))
+    for p in sorted(set(files)):
+        if os.path.isfile(p):
+            rel = os.path.relpath(p, core).replace(os.sep, '/').encode('utf-8')
+            h.update(rel + b'\0')
+            with open(p, 'rb') as f:
+                h.update(f.read())
+            h.update(b'\0')
+    return h.hexdigest()
+
+
 def collect():
     """Every .sfc the suites run, with the host it was built for (and its data files in DATA_FILES)."""
+    cache_path = os.path.join(ROOT, 'build', 'corpus_cache.pkl')
+    fp = corpus_fingerprint()
+    if os.path.isfile(cache_path):
+        try:
+            with open(cache_path, 'rb') as f:
+                saved_fp, cached_seen, cached_files = pickle.load(f)
+            if saved_fp == fp:
+                DATA_FILES.update(cached_files)
+                return dict(cached_seen)
+        except Exception:      # noqa: BLE001
+            pass
     seen = {}
     real = VM.run_sfc
 
@@ -387,6 +422,14 @@ def collect():
     finally:
         sys.stdout = saved
         VM.run_sfc = real
+    try:
+        os.makedirs(os.path.dirname(cache_path), exist_ok=True)
+        tmp_path = f'{cache_path}.{os.getpid()}.tmp'
+        with open(tmp_path, 'wb') as f:
+            pickle.dump((fp, seen, {k: DATA_FILES[k] for k in seen if k in DATA_FILES}), f, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp_path, cache_path)
+    except OSError:
+        pass
     return seen
 
 

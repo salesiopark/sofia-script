@@ -69,7 +69,7 @@ def expected(name):
     if not os.path.exists(p):
         return None
     with open(p, 'rb') as f:
-        return f.read()
+        return f.read().replace(b'\r\n', b'\n')
 
 
 def write_expected(name):
