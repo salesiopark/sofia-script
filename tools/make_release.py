@@ -1,11 +1,11 @@
-"""Make the Windows release of sofia-core: one zip that runs Sofia without installing anything.
+"""Make the Windows release of sofia-script: one zip that runs Sofia without installing anything.
 
     python tools/make_release.py --python-embed python-3.13.x-embed-amd64.zip [--out DIR]
 
 The zip has the layout of this repository, so the IDE (ide-core) can use the unpacked folder as its runtime:
 it looks for 0-AST-interpreter/run.py, 1-bytecode/run.py, 2-c/build/sofia.exe and python/python.exe there.
 
-    sofia-core-<ver>-win-x64/
+    sofia-script-<ver>-win-x64/
       sofia.cmd, sofia.py      the command: sofia main.sf
       python/                  the embeddable Python from python.org (its own LICENSE.txt inside)
       0-AST-interpreter/       run.py, sofia/
@@ -56,7 +56,7 @@ README = '''SofiaScript {ver} (Windows x64)
   2-c\\build\\sofia.exe       C VM
   예제\\sofia-ex\\            예제 프로그램
 
-문서: https://github.com/salesiopark/sofia-core  (위키: 기본 문법, 예제)
+문서: https://github.com/salesiopark/sofia-script  (위키: 기본 문법, 예제)
 라이선스: MIT (LICENSE)
 '''
 
@@ -87,7 +87,7 @@ def main():
         sys.exit('--python-embed: expected python-X.Y.Z-embed-amd64.zip')
     pyver = m.group(1)
 
-    top = f'sofia-core-{ver}-win-x64'
+    top = f'sofia-script-{ver}-win-x64'
     os.makedirs(args.out, exist_ok=True)
     zpath = os.path.join(args.out, top + '.zip')
     files = tracked(TRACKED_DIRS) + TRACKED_FILES

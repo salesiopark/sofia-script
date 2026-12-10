@@ -1,4 +1,4 @@
-# SofiaScript (sofia-core)
+# SofiaScript (sofia-script)
 
 **SofiaScript**(줄여서 **Sofia**)는 게임 엔진 같은 프로그램에 넣어 쓰는 작은 스크립트 언어다. 소스 파일 확장자는 `.sf`다.
 Lua의 문장 모양(`if … then … end`, `--` 주석, 적은 예약어)을 빌렸지만 **Lua와 별개인 독립 언어**다.
@@ -41,7 +41,7 @@ print('열쇠를 찾은 방 {found}개')
 
 ## 실행해 보기 (Windows)
 
-[Releases](https://github.com/salesiopark/sofia-core/releases/latest)에서 `sofia-core-<버전>-win-x64.zip`을 받아 압축을 푼다. 설치할 것이 없다(Python이 들어 있다).
+[Releases](https://github.com/salesiopark/sofia-script/releases/latest)에서 `sofia-script-<버전>-win-x64.zip`을 받아 압축을 푼다(저장소 이름을 바꾸기 전에 낸 1.0.0은 `sofia-core-1.0.0-win-x64.zip`). 설치할 것이 없다(Python이 들어 있다).
 
 ```
 sofia main.sf                  # 컴파일해서 C VM으로 실행 (프로젝트의 build/ 폴더에 .sfc를 만든다)
@@ -54,7 +54,7 @@ sofia --version
 
 예: 압축을 푼 폴더에서 `sofia 예제\sofia-ex\01-hello-vars\main.sf`(명령 프롬프트). PowerShell에서는 현재 폴더의 명령 앞에 `.\`를 붙인다: `.\sofia 예제\sofia-ex\01-hello-vars\main.sf`. 어느 폴더에서나 `sofia`로 부르려면 그 폴더를 PATH에 더한다.
 서명하지 않은 프로그램이라 처음 실행할 때 Windows가 "PC 보호" 경고를 띄울 수 있다("추가 정보 → 실행").
-같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-core-<버전>-win-x64.zip SHA256`.
+같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-script-<버전>-win-x64.zip SHA256`.
 
 압축을 푼 폴더는 이 저장소와 같은 배치(`0-AST-interpreter/`, `1-bytecode/`, `2-c/build/sofia.exe`, `python/`)라서 IDE가 그대로 실행 도구로 쓸 수 있다.
 
