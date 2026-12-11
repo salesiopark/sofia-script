@@ -6,7 +6,7 @@
 
 1. 빈 폴더 `연습`을 만들고 그 안에 UTF-8 텍스트 파일 `main.sf`를 만든다.
 2. 아래 예제 하나를 `main.sf`에 복사해 저장한다. **각 예제는 독립된 프로그램**이므로 다음 예제를 시작할 때 파일 내용을 교체한다. 모듈 실습에서만 두 파일을 함께 쓴다.
-3. Sofia IDE에서는 파일을 열고 **F5**를 누른다. 터미널을 쓴다면 저장소의 `Sofia` 폴더 아래에 `연습`을 두고, `Sofia` 폴더에서 다음 명령을 실행한다. Python 3.10 이상이 필요하다. [IDE 사용법](../../ide-pixel/README.md) · [콘솔 실행기](../0-AST-interpreter/README.md)
+3. Sofia IDE에서는 파일을 열고 **F5**를 누른다. 터미널을 쓴다면 저장소의 `Sofia` 폴더 아래에 `연습`을 두고, `Sofia` 폴더에서 다음 명령을 실행한다. Python 3.10 이상이 필요하다. [IDE 사용법](https://github.com/salesiopark/sofia-ide#readme) · [콘솔 실행기](../0-AST-interpreter/README.md)
 
 ```powershell
 python 0-AST-interpreter/run.py 연습/main.sf
