@@ -1489,16 +1489,34 @@ static uint32_t execute(sf_State *S) {
             R(a) = sf_vstr(s);
             VMNEXT;
         }
-        VMCASE(JMP):
-            f->pc = (uint32_t)((int64_t)f->pc + WSJ(w));
+#if SF_STOPCHECK
+#define STOP_CHECK() do { if (S->stop_req) sf_stopnow(S); } while (0)
+#else
+#define STOP_CHECK() ((void)0)
+#endif
+
+        VMCASE(JMP): {
+            int64_t off = WSJ(w);
+            if (off < 0)
+                STOP_CHECK();
+            f->pc = (uint32_t)((int64_t)f->pc + off);
             VMNEXT;
+        }
         /* TEST, TESTSET, TESTNIL: skip the next instruction or not. The verifier puts a JMP there (6.2), so
            when it is not skipped it is taken here at once, one dispatch fewer (8단계). With the step budget
            (and in the counting build) the JMP runs as its own step, as in the reference */
 #if SF_OPCOUNT
 #define TAKE_JMP() ((void)0)
 #else
-#define TAKE_JMP() do { if (!limited) f->pc = (uint32_t)((int64_t)f->pc + 1 + WSJ(code[f->pc])); } while (0)
+#define TAKE_JMP()                                                                      \
+    do {                                                                                \
+        if (!limited) {                                                                 \
+            int64_t off_ = WSJ(code[f->pc]);                                            \
+            if (off_ < 0)                                                               \
+                STOP_CHECK();                                                           \
+            f->pc = (uint32_t)((int64_t)f->pc + 1 + off_);                              \
+        }                                                                               \
+    } while (0)
 #endif
         VMCASE(TEST):
             if (sf_truthy(R(a)) != (WK(w) != 0))
@@ -1556,6 +1574,7 @@ static uint32_t execute(sf_State *S) {
             double i = sf_tonum(R(a)) + sf_tonum(R(a + 2));
             R(a) = sf_vnum(i);
             if (sf_tonum(R(a + 2)) > 0 ? i <= sf_tonum(R(a + 1)) : i >= sf_tonum(R(a + 1))) {
+                STOP_CHECK();
                 R(a + 3) = R(a);
                 f->pc -= (uint32_t)WBX(w);
             }
@@ -1610,6 +1629,7 @@ static uint32_t execute(sf_State *S) {
             else
                 len = sf_asstr(v)->nchars;
             if (pos < len) {
+                STOP_CHECK();
                 fill(S, base, a, pos);
                 R(a + 1) = sf_vnum((double)pos + 1);
                 f = &S->frames[fi];

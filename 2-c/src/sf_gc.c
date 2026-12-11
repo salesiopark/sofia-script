@@ -229,6 +229,9 @@ void sf_collect(sf_State *S) {
     sf_markobj(S, SF_O(S->global));
     sf_markobj(S, SF_O(S->error));
     sf_markobj(S, SF_O(S->oom));
+#if SF_STOPCHECK
+    sf_markobj(S, SF_O(S->stopped_msg));
+#endif
     sf_markobj(S, SF_O(S->s_tostr));
     sf_markobj(S, SF_O(S->builtins));
     sf_markobj(S, SF_O(S->bmodules));

@@ -118,6 +118,12 @@ int sf_hostlist(sf_State *S, sf_Write w, void *ud);
    sf_ref keep their own module and imports). SF_OK or SF_ERROR; SF_EBAD from inside a host function. */
 int sf_runbytecode(sf_State *S, const void *data, size_t size);
 
+/* Ask a running VM to stop (safe from another core or an interrupt handler; requires SF_STOPCHECK=1 at
+   compile time). Checked at backward jumps, loop back-edges, and host-call returns; unwinds as a fatal
+   error that pcall cannot catch. sf_stopped returns 1 if the last run ended from a stop request, 0 else. */
+void sf_request_stop(sf_State *S);
+int sf_stopped(const sf_State *S);
+
 /* ---------------------------------------------------------------- values
 
    A value stays good while it is kept somewhere the VM sees: an argument of the current host function,

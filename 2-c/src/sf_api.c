@@ -551,9 +551,20 @@ int sf_runbytecode(sf_State *S, const void *data, size_t size) {
     RunJob j;
     if (S->jmp != NULL || (data == NULL && size > 0))
         return SF_EBAD;                         /* not from inside a host function */
+    S->stop_req = 0;
+    S->stopped = 0;
     j.data = data;
     j.size = size;
     return sf_vmprotect(S, run_body, &j) ? SF_ERROR : SF_OK;
+}
+
+void sf_request_stop(sf_State *S) {
+    if (S != NULL)
+        S->stop_req = 1;
+}
+
+int sf_stopped(const sf_State *S) {
+    return S != NULL && S->stopped != 0;
 }
 
 /* ---------------------------------------------------------------- values */
@@ -788,12 +799,20 @@ int sf_append(sf_State *S) {
 int sf_pcall(sf_State *S, int nargs) {
     if (nargs < 0 || nargs >= sf_gettop(S))    /* the function and nargs arguments */
         return SF_EBAD;
+    if (S->jmp == NULL) {
+        S->stop_req = 0;
+        S->stopped = 0;
+    }
     return sf_vmpcall(S, S->stacktop - (uint32_t)nargs - 1, (uint32_t)nargs, NULL) ? SF_ERROR : SF_OK;
 }
 
 int sf_pcallmethod(sf_State *S, const char *name, int nargs) {
     if (nargs < 0 || nargs >= sf_gettop(S) || name == NULL || !sf_utf8ok((const uint8_t *)name, strlen(name)))
         return SF_EBAD;
+    if (S->jmp == NULL) {
+        S->stop_req = 0;
+        S->stopped = 0;
+    }
     return sf_vmpcall(S, S->stacktop - (uint32_t)nargs - 1, (uint32_t)nargs, name) ? SF_ERROR : SF_OK;
 }
 
@@ -984,6 +1003,10 @@ uint32_t sf_hostcall(sf_State *S, sf_Call *c) {
     f->hostfn(c);
     S->apibase = saved;
     S->ntemps = ntemps;                         /* sf_buffer's blocks go */
+#if SF_STOPCHECK
+    if (S->stop_req)
+        sf_stopnow(S);
+#endif
     if (!c->nret) {
         S->stacktop = top;
         return 0;                               /* no value (명세 10.1) */

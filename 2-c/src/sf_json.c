@@ -13,7 +13,7 @@
 
 #if !SF_NO_JSON
 
-#define JSON_DEPTH 200          /* the deepest nesting of lists and dicts (sjson.JSON_DEPTH) */
+#define JSON_DEPTH SF_JSON_DEPTH /* the deepest nesting of lists and dicts (sjson.JSON_DEPTH) */
 
 #define OVERFLOW "stack overflow; check for recursion that never stops"
 

@@ -18,6 +18,9 @@ static void first_objects(sf_State *S, void *ud) {
     (void)ud;
     S->global = sf_newdict(S, 0);               /* 명세 4.6: one dict for every file */
     S->oom = sf_newcstr(S, "not enough memory");
+#if SF_STOPCHECK
+    S->stopped_msg = sf_newcstr(S, "program stopped by host");
+#endif
     S->s_tostr = sf_newcstr(S, "toStr");
 }
 
@@ -183,6 +186,13 @@ void sf_throwfatal(sf_State *S, sf_Str *msg) { /* a damaged file (6.3): pcall pa
     S->errfatal = 1;
     jump(S);
 }
+
+#if SF_STOPCHECK
+SF_NOINLINE void sf_stopnow(sf_State *S) {
+    S->stopped = 1;
+    sf_throwfatal(S, S->stopped_msg);
+}
+#endif
 
 void sf_rethrow(sf_State *S) {                  /* the error being thrown, as it is (message and kind) */
     jump(S);

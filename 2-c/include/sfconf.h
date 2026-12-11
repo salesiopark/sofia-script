@@ -2,6 +2,12 @@
 #ifndef SFCONF_H
 #define SFCONF_H
 
+/* Optional board/host header included before the defaults below, e.g. -DSF_USER_H='"rp_seed.h"' to
+   declare functions referenced by SF_SEED() without implicit-declaration errors. */
+#ifdef SF_USER_H
+#include SF_USER_H
+#endif
+
 /* The top 16 bits every heap pointer has on this platform. Values keep only the low 48 bits of a pointer
    (NaN-boxing, VM개발방향 5장). 0 on Windows, Linux, macOS and 32-bit boards. Android 11+ ARM64 heap
    pointers carry a fixed tag in the top byte (0xB400). An allocation with other top bits is refused. */
@@ -53,6 +59,18 @@
    starts a loop on the C stack. Sofia-to-Sofia calls do not count here (바이트코드.md 1.3, 1.12). */
 #ifndef SF_MAX_CCALLS
 #define SF_MAX_CCALLS 200
+#endif
+
+/* Deepest nesting of lists and dicts in json.encode / json.decode (표준함수모듈 8.1: 200). Each level
+   uses two C stack frames; small-stack MCUs can lower this as a documented host limit. */
+#ifndef SF_JSON_DEPTH
+#define SF_JSON_DEPTH 200
+#endif
+
+/* 1: enable sf_request_stop() checks on backward jumps, loop back-edges, and host-call returns.
+   0 by default so PC builds incur zero overhead in the dispatch loop. */
+#ifndef SF_STOPCHECK
+#define SF_STOPCHECK 0
 #endif
 
 #endif

@@ -388,6 +388,9 @@ struct sf_State {
     sf_Jmp *jmp;                /* the innermost protection point */
     sf_Str *error;              /* the message being thrown */
     sf_Str *oom;                /* 'not enough memory', made in advance */
+#if SF_STOPCHECK
+    sf_Str *stopped_msg;        /* 'program stopped by host', made in advance */
+#endif
     sf_Str *s_tostr;            /* the method name 'toStr' */
     sf_Dict *builtins;          /* pre-declared names: standard functions, global, host values (명세 7.3) */
     sf_Dict *bmodules;          /* pre-declared modules: name -> member dict (str, list, dict, math, host tables) */
@@ -423,6 +426,8 @@ struct sf_State {
     uint32_t nrecords, caprecords;
     sf_Program *program;        /* the program being run */
     uint8_t errfatal;           /* the error being thrown is a damaged-file one: pcall passes it on */
+    volatile uint8_t stop_req;  /* sf_request_stop: set from another core or ISR (SF_STOPCHECK) */
+    uint8_t stopped;            /* 1: the last run ended because of stop_req */
     uint8_t stubcalled;         /* a standard function not written yet was called (tests; 7.4) */
     uint8_t stubmark;           /* tests: such a call also writes a mark into the output */
     sf_Write write;             /* print's output (default: stdout) */
@@ -461,6 +466,9 @@ uint32_t sf_growcap(sf_State *S, uint32_t cap, uint64_t want, uint32_t first, si
 /* errors: a message and a jump to the innermost protection point (7.3 adds the VM's unwinding) */
 void sf_throw(sf_State *S, sf_Str *msg);
 void sf_throwfatal(sf_State *S, sf_Str *msg);                   /* a damaged file: pcall passes it on */
+#if SF_STOPCHECK
+SF_NOINLINE void sf_stopnow(sf_State *S);                       /* host-requested stop (fatal, no alloc) */
+#endif
 void sf_rethrow(sf_State *S);                                   /* S->error again, its kind kept */
 void sf_throwf(sf_State *S, const char *fmt, ...);
 
