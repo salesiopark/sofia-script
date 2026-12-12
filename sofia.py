@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 
-VERSION = '1.0.1'
+VERSION = '1.1.0'
 HERE = os.path.dirname(os.path.abspath(__file__))
 AST = os.path.join(HERE, '0-AST-interpreter', 'run.py')
 BYTECODE = os.path.join(HERE, '1-bytecode', 'run.py')
