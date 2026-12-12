@@ -52,6 +52,8 @@ sofia prog.sfc                 # 컴파일한 파일을 C VM으로 실행
 sofia --version
 ```
 
+기본 출력 이름에서 폴더 구분자는 점으로, 파일명과 폴더명에 들어 있는 점은 `%2E`로, `%`는 `%25`로 바뀐다. 따라서 `game/battle.sf`는 `build/game.battle.sfc`로, `game.battle.sf`는 `build/game%2Ebattle.sfc`로 저장된다. `--save`는 출력 경로가 `.sf`로 끝나거나 컴파일에 쓰인 원본과 같은 파일이면 거부한다. 저장은 임시 파일을 다 쓴 뒤에 기존 결과를 교체한다.
+
 예: 압축을 푼 폴더에서 `sofia 예제\sofia-ex\01-hello-vars\main.sf`(명령 프롬프트). PowerShell에서는 현재 폴더의 명령 앞에 `.\`를 붙인다: `.\sofia 예제\sofia-ex\01-hello-vars\main.sf`. 어느 폴더에서나 `sofia`로 부르려면 그 폴더를 PATH에 더한다.
 서명하지 않은 프로그램이라 처음 실행할 때 Windows가 "PC 보호" 경고를 띄울 수 있다("추가 정보 → 실행").
 같은 폴더에 받은 `SHA256SUMS.txt`로 파일을 확인할 수 있다: `certutil -hashfile sofia-script-<버전>-win-x64.zip SHA256`.
@@ -98,6 +100,7 @@ python tools/make_release.py --python-embed python-3.13.x-embed-amd64.zip   # �
 python 0-AST-interpreter/run_examples.py --appendix
 python 0-AST-interpreter/spec_tests.py
 python 1-bytecode/run_tests.py          # 기준 실행기의 시험 전부 + 한계 시험 + 깨뜨린 .sfc 파일
+python 1-bytecode/cli_tests.py          # 실행 명령, 저장 실패 시 원본 보호, 동시 실행
 python 2-c/build.py                     # C VM이 Python과 같은 결과를 내는지 대조
 ```
 

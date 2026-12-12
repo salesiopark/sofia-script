@@ -12,6 +12,7 @@
 import io
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -56,6 +57,25 @@ def listing(path):
     return rc[0]
 
 
+def write_program(out_path, data, modules):
+    """Reject source aliases and publish only a completely written bytecode file."""
+    out_path = os.path.abspath(out_path)
+    if out_path.lower().endswith('.sf'):
+        raise ValueError('cannot save bytecode to a .sf source file')
+    if os.path.exists(out_path):
+        for module in modules:
+            if module.path and os.path.samefile(out_path, module.path):
+                raise ValueError(f'cannot overwrite source file {module.file}')
+    tmp = tempfile.NamedTemporaryFile(dir=os.path.dirname(out_path), prefix='.sofia-', delete=False)
+    try:
+        with tmp:
+            tmp.write(data)
+        os.replace(tmp.name, out_path)
+    finally:
+        if os.path.exists(tmp.name):
+            os.unlink(tmp.name)
+
+
 def save(out_path, path):
     rc = [0]
 
@@ -74,8 +94,12 @@ def save(out_path, path):
             return
         for w in vm.warnings:
             print('warning:', w, file=sys.stderr)
-        with open(out_path, 'wb') as f:
-            f.write(data)
+        try:
+            write_program(out_path, data, vm.modules.values())
+        except (OSError, ValueError) as e:
+            print(f'cannot save {out_path}: {e}', file=sys.stderr)
+            rc[0] = 1
+            return
         print(f'{out_path}: {len(data):,} bytes')
 
     run_big_stack(body)
@@ -87,7 +111,11 @@ def main(argv):
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
     if len(argv) >= 3 and argv[1] == '--host-list':
-        HOST = ListHost.from_file(argv[2])
+        try:
+            HOST = ListHost.from_file(argv[2])
+        except (OSError, ValueError) as e:
+            print(f'cannot read host list {argv[2]}: {e}', file=sys.stderr)
+            return 2
         argv = argv[:1] + argv[3:]
     if len(argv) >= 3 and argv[1] == '--list':
         return listing(argv[2])

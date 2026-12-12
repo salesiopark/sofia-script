@@ -33,8 +33,13 @@ typedef struct {
     sf_Value a, b;
 } Pair;
 
+typedef struct {
+    sf_Value a, b;
+    uint32_t next;
+} CompareFrame;
+
 typedef struct {                /* plain memory from the host allocator: nothing here is collected */
-    Pair *p;
+    CompareFrame *p;
     uint32_t n, cap;
 } PairStack;
 
@@ -45,14 +50,15 @@ typedef struct {
 
 static void stack_push(sf_State *S, PairStack *st, sf_Value a, sf_Value b) {
     if (st->n == st->cap) {
-        uint32_t cap = sf_growcap(S, st->cap, (uint64_t)st->n + 1, 32, sizeof(Pair));
+        uint32_t cap = sf_growcap(S, st->cap, (uint64_t)st->n + 1, 32, sizeof(CompareFrame));
         S->nogc++;
-        st->p = (Pair *)sf_realloc(S, st->p, (size_t)st->cap * sizeof(Pair), (size_t)cap * sizeof(Pair));
+        st->p = (CompareFrame *)sf_realloc(S, st->p, (size_t)st->cap * sizeof(CompareFrame), (size_t)cap * sizeof(CompareFrame));
         S->nogc--;
         st->cap = cap;
     }
     st->p[st->n].a = a;
     st->p[st->n].b = b;
+    st->p[st->n].next = 0;
     st->n++;
 }
 
@@ -133,54 +139,48 @@ static void equal_body(sf_State *S, void *ud) {
     EqCtx *ctx = (EqCtx *)ud;
     PairStack *stp = &ctx->st;
     PairSet *seenp = &ctx->seen;
-    int result = 1;
-    stack_push(S, stp, ctx->a, ctx->b);
-    while (stp->n > 0 && result) {
-        sf_Value x = stp->p[stp->n - 1].a, y = stp->p[stp->n - 1].b;
+    sf_Value x = ctx->a, y = ctx->b;
+    for (;;) {
         int deep;
-        stp->n--;
-        result = scalar_equal(x, y, &deep);
-        if (!deep)
-            continue;
-        switch (sf_tag(x)) {
-        case SF_TLIST: {
-            sf_List *l = sf_aslist(x), *r = sf_aslist(y);
-            uint32_t i;
-            if (!set_add(S, seenp, x, y))
-                break;
-            if (l->len != r->len) {
-                result = 0;
-                break;
-            }
-            for (i = l->len; i-- > 0;)          /* pushed backwards: compared front to back */
-                stack_push(S, stp, l->items[i], r->items[i]);
-            break;
+        if (!scalar_equal(x, y, &deep))
+            return;
+        if (deep && set_add(S, seenp, x, y)) {
+            if (sf_istag(x, SF_TLIST)) {
+                if (sf_aslist(x)->len != sf_aslist(y)->len)
+                    return;
+            } else if (sf_asdict(x)->count != sf_asdict(y)->count)
+                return;
+            stack_push(S, stp, x, y);
         }
-        case SF_TDICT: {
-            sf_Dict *l = sf_asdict(x), *r = sf_asdict(y);
-            sf_DEntry *e;
-            uint32_t k = 0;
-            if (!set_add(S, seenp, x, y))
-                break;
-            if (l->count != r->count) {
-                result = 0;
-                break;
+        /* Only the parents still being visited need space, even for a wide list. */
+        for (;;) {
+            CompareFrame *frame;
+            if (stp->n == 0) {
+                ctx->result = 1;
+                return;
             }
-            while ((e = sf_dictnext(l, &k)) != NULL) {
-                sf_Value *v = sf_dictget(r, e->key);
-                if (v == NULL) {
-                    result = 0;
+            frame = &stp->p[stp->n - 1];
+            if (sf_istag(frame->a, SF_TLIST)) {
+                sf_List *left = sf_aslist(frame->a);
+                if (frame->next < left->len) {
+                    x = left->items[frame->next];
+                    y = sf_aslist(frame->b)->items[frame->next++];
                     break;
                 }
-                stack_push(S, stp, e->val, *v);
+            } else {
+                sf_DEntry *entry = sf_dictnext(sf_asdict(frame->a), &frame->next);
+                if (entry != NULL) {
+                    sf_Value *value = sf_dictget(sf_asdict(frame->b), entry->key);
+                    if (value == NULL)
+                        return;
+                    x = entry->val;
+                    y = *value;
+                    break;
+                }
             }
-            break;
-        }
-        default:
-            break;
+            stp->n--;
         }
     }
-    ctx->result = result;
 }
 
 int sf_equal(sf_State *S, sf_Value a, sf_Value b) {
@@ -194,7 +194,7 @@ int sf_equal(sf_State *S, sf_Value a, sf_Value b) {
     ctx.b = b;
     err = sf_protect(S, equal_body, &ctx);
     if (ctx.st.p != NULL)
-        sf_free(S, ctx.st.p, (size_t)ctx.st.cap * sizeof(Pair));
+        sf_free(S, ctx.st.p, (size_t)ctx.st.cap * sizeof(CompareFrame));
     if (ctx.seen.p != NULL)
         sf_free(S, ctx.seen.p, (size_t)ctx.seen.size * sizeof(Pair));
     if (err)

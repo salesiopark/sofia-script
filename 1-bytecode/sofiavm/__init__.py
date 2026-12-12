@@ -31,9 +31,15 @@ def run_file(path, out=None, err=None, host=None):
 
     def body():
         try:
-            if path.endswith('.sfc'):
-                with open(path, 'rb') as fh:
-                    vm.run_sfc(fh.read())
+            if path.lower().endswith('.sfc'):
+                try:
+                    with open(path, 'rb') as fh:
+                        data = fh.read()
+                except OSError as e:
+                    res.stage = 'load'
+                    res.errors = [f'{rel}: cannot open bytecode file: {e.strerror}']
+                    return
+                vm.run_sfc(data)
             else:
                 vm.run_main(rel)
             if host is not None:

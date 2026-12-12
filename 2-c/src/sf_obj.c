@@ -69,15 +69,22 @@ uint32_t sf_charoffset(sf_State *S, sf_Str *s, uint32_t i) {
     if (s->offs == NULL) {
         uint32_t k = 0, b;
         uint32_t *offs;
+        size_t bytes = sf_addsize(S, sf_offsetblocks(s->nchars) * sizeof(uint32_t), s->nchars);
+        uint8_t *delta;
         S->nogc++;
-        offs = (uint32_t *)sf_realloc(S, NULL, 0, sf_mulsize(S, s->nchars, sizeof(uint32_t)));
+        offs = (uint32_t *)sf_realloc(S, NULL, 0, bytes);
         S->nogc--;
+        delta = (uint8_t *)(offs + sf_offsetblocks(s->nchars));
         for (b = 0; b < s->len; b++)
-            if (((uint8_t)s->data[b] & 0xC0) != 0x80)
-                offs[k++] = b;
+            if (((uint8_t)s->data[b] & 0xC0) != 0x80) {
+                if (k % 64 == 0)
+                    offs[k / 64] = b;
+                delta[k] = (uint8_t)(b - offs[k / 64]);
+                k++;
+            }
         s->offs = offs;
     }
-    return s->offs[i];
+    return s->offs[i / 64] + ((const uint8_t *)(s->offs + sf_offsetblocks(s->nchars)))[i];
 }
 
 /* ---------------------------------------------------------------- lists */
@@ -220,7 +227,7 @@ sf_Value *sf_dictget(sf_Dict *d, const sf_Str *key) {
 }
 
 void sf_dictset(sf_State *S, sf_Dict *d, sf_Str *key, sf_Value v) {
-    int32_t *slot;
+    int32_t *slot = NULL;
     if (d->isize != 0) {
         slot = find_slot(d, key);
         if (*slot) {
@@ -233,8 +240,8 @@ void sf_dictset(sf_State *S, sf_Dict *d, sf_Str *key, sf_Value v) {
         sf_pushtemp(S, v);
         rebuild(S, d, d->count + 1 > d->cap / 2 ? (uint64_t)d->count * 2 + 1 : (uint64_t)d->count + 1);
         sf_poptemp(S, 2);
+        slot = find_slot(d, key);
     }
-    slot = find_slot(d, key);
     d->ents[d->nents].key = key;
     d->ents[d->nents].hash = key->hash;
     d->ents[d->nents].val = v;

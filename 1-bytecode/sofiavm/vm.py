@@ -635,6 +635,10 @@ class VM(Interpreter):
         a = ins[1]
         regs = f.regs
         i = regs[a] + regs[a + 2]
+        if i == regs[a] and math.isfinite(regs[a + 1]):
+            if i == regs[a + 1]:
+                return
+            self.raise_here("'for' step is too small to change the loop variable")
         regs[a] = i
         if (i <= regs[a + 1]) if regs[a + 2] > 0 else (i >= regs[a + 1]):
             regs[a + 3] = i

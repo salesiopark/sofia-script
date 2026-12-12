@@ -47,18 +47,28 @@ def run_file(path, out=None, err=None, host=None):
     return res
 
 
-def disk_name(folder, name):
+def disk_name(folder, name, cache=None):
     """The entry of `folder` spelled like `name` with its case on disk, or None. On a case-blind file
     system (Windows) os.path.exists('Main.sf') is true for main.sf; Sofia goes by the exact spelling
     (명세 7.3), so a program found on Windows is found on Linux and Android too."""
-    try:
-        entries = os.listdir(folder or '.')
-    except OSError:
-        return None
-    if name in entries:
+    if cache is None or folder not in cache:
+        try:
+            entries = os.listdir(folder or '.')
+        except OSError:
+            return None
+        if cache is None:
+            if name in entries:
+                return name
+            low = name.lower()
+            return next((e for e in entries if e.lower() == low), None)
+        folded = {}
+        for entry in entries:
+            folded.setdefault(entry.lower(), entry)
+        cache[folder] = set(entries), folded
+    exact, folded = cache[folder]
+    if name in exact:
         return name
-    low = name.lower()
-    return next((e for e in entries if e.lower() == low), None)
+    return folded.get(name.lower())
 
 
 def start_file(path):
@@ -88,11 +98,13 @@ def project_root(path):
         d = parent
 
 
+_stack_lock = threading.Lock()
+_stack_users = 0
+_saved_limit = None
+
+
 def run_big_stack(fn):
-    old_limit = sys.getrecursionlimit()
-    sys.setrecursionlimit(200000)
-    old_size = threading.stack_size()
-    threading.stack_size(256 * 1024 * 1024 - 4096)
+    global _stack_users, _saved_limit
     box = {}
 
     def target():
@@ -101,10 +113,27 @@ def run_big_stack(fn):
         except BaseException as e:      # pragma: no cover - re-raised below
             box['exc'] = e
 
-    t = threading.Thread(target=target)
-    t.start()
-    t.join()
-    threading.stack_size(old_size)
-    sys.setrecursionlimit(old_limit)
+    # Both settings are shared. Only thread creation needs the larger stack size.
+    # Keep the recursion limit until the last overlapping or nested run finishes.
+    with _stack_lock:
+        if not _stack_users:
+            _saved_limit = sys.getrecursionlimit()
+            sys.setrecursionlimit(max(200000, _saved_limit))
+        _stack_users += 1
+    try:
+        t = threading.Thread(target=target)
+        with _stack_lock:
+            old_size = threading.stack_size()
+            try:
+                threading.stack_size(256 * 1024 * 1024 - 4096)
+                t.start()
+            finally:
+                threading.stack_size(old_size)
+        t.join()
+    finally:
+        with _stack_lock:
+            _stack_users -= 1
+            if not _stack_users:
+                sys.setrecursionlimit(_saved_limit)
     if 'exc' in box:
         raise box['exc']

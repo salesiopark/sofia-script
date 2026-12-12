@@ -146,7 +146,7 @@ void sf_freeobj(sf_State *S, sf_GC *o) {
     case SF_OSTR: {
         sf_Str *s = (sf_Str *)o;
         if (s->offs != NULL)
-            sf_free(S, s->offs, (size_t)s->nchars * sizeof(uint32_t));
+            sf_free(S, s->offs, sf_offsetbytes(s->nchars));
         break;
     }
     case SF_OLIST: {

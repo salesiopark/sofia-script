@@ -34,7 +34,10 @@ def isdig(c):
 
 def end_line(src, tok):
     """Line of the last character of tok (a long string can span lines)."""
-    return src.count('\n', 0, tok.end - 1) + 1
+    # The lexer already counted the prefix. Only strings can span lines.
+    if tok.kind not in ('str', 'interp'):
+        return tok.line
+    return tok.line + src.count('\n', tok.pos, tok.end - 1)
 
 
 class Token:

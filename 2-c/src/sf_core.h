@@ -101,7 +101,7 @@ typedef struct sf_Str {
     uint32_t nchars;            /* characters (UTF-8 code points) */
     uint32_t hash;
     uint8_t ascii;              /* every byte < 0x80: character i is byte i */
-    uint32_t *offs;             /* non-ASCII: byte offset of each character, made when first needed */
+    uint32_t *offs;             /* non-ASCII: block offsets followed by byte deltas within blocks */
     char data[];                /* len bytes and a 0 */
 } sf_Str;
 
@@ -499,6 +499,10 @@ sf_Str *sf_newstrraw(sf_State *S, size_t len);                /* fill data[0..le
 void sf_strfix(sf_Str *s);
 uint32_t sf_hashbytes(const char *s, size_t len);
 int sf_streq(const sf_Str *a, const sf_Str *b);
+/* 64 code points span at most 256 bytes, so the last start fits in a byte.
+   The first code point of a block is always at offset zero. */
+static inline size_t sf_offsetblocks(uint32_t n) { return n / 64 + (n % 64 != 0); }
+static inline size_t sf_offsetbytes(uint32_t n) { return sf_offsetblocks(n) * sizeof(uint32_t) + n; }
 uint32_t sf_charoffset(sf_State *S, sf_Str *s, uint32_t i);   /* byte offset of character i (i <= nchars) */
 #define sf_vstr(s) sf_boxptr(SF_TSTR, (s))
 #define sf_asstr(v) ((sf_Str *)sf_ptr(v))

@@ -280,16 +280,6 @@ static int is_space(unsigned char ch) {
     return ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r' || ch == '\f' || ch == '\v';
 }
 
-static uint32_t char_index(const sf_Str *s, uint32_t off) {    /* characters before byte off */
-    uint32_t i, n = 0;
-    if (s->ascii)
-        return off;
-    for (i = 0; i < off; i++)
-        if (((unsigned char)s->data[i] & 0xC0) != 0x80)
-            n++;
-    return n;
-}
-
 static const unsigned char *twoway(const unsigned char *h, const unsigned char *z, const unsigned char *n, size_t l) {
     /* The Two-Way search (Crochemore and Perrin 1991; laid out as musl's memmem): time linear in the text
        whatever the pattern, like CPython's str.find for long patterns, and no memory but the tables here.
@@ -550,7 +540,14 @@ static uint32_t s_indexOf(sf_State *S, sf_Call *c) {
     q = find(s->data + off, s->len - off, part->data, part->len);
     if (q == NULL)
         return sf_ret1(S, c, SF_NIL);
-    return sf_ret1(S, c, sf_vnum(char_index(s, (uint32_t)(q - s->data))));
+    /* init is already the character index of off. Never recount the prefix on
+       every call when scanning a string with successive indexOf(part, init). */
+    if (s->ascii)
+        return sf_ret1(S, c, sf_vnum((double)(q - s->data)));
+    for (const char *p = s->data + off; p < q; p++)
+        if (((unsigned char)*p & 0xC0) != 0x80)
+            init++;
+    return sf_ret1(S, c, sf_vnum(init));
 }
 
 static uint32_t s_replace(sf_State *S, sf_Call *c) {
@@ -781,12 +778,12 @@ static sf_Value call1(sf_State *S, sf_Value f, sf_Value a, sf_Value b, int nargs
     return r;
 }
 
-/* map, filter and sort keep the list 'iterating' while user functions run (stdlib.py with_iter), and
+/* map, filter, sort and join keep the list 'iterating' while user functions run (stdlib.py with_iter), and
    take it back on every way out: the work runs under sf_protect */
 typedef struct IterJob {
     sf_Call *c;
     sf_List *l;
-    int kind;                   /* 0 map, 1 filter, 2 sort */
+    int kind;                   /* 0 map, 1 filter, 2 sort, 3 join */
     sf_Value result;
 } IterJob;
 
@@ -815,16 +812,18 @@ static int lt(sf_State *S, sf_Call *c, sf_Value less, sf_Value a, sf_Value b) {
     return sf_truthy(call1(S, less, a, b, 2));
 }
 
+static void join_body(sf_State *S, void *ud);
+
 static void iter_body(sf_State *S, void *ud) {
     IterJob *j = (IterJob *)ud;
     sf_Call *c = j->c;
-    sf_List *snap, *out;
+    sf_List *snap;
     uint32_t k;
     snap = copy_items(S, RECV, 0, sf_aslist(RECV)->len);    /* list(l.items) */
     sf_pushtemp(S, sf_vlist(snap));
-    out = sf_newlist(S, 0);
-    sf_pushtemp(S, sf_vlist(out));
     if (j->kind < 2) {
+        sf_List *out = sf_newlist(S, j->kind == 0 ? snap->len : 0);
+        sf_pushtemp(S, sf_vlist(out));
         for (k = 0; k < snap->len; k++) {
             sf_Value r = call1(S, ARG(0), snap->items[k], SF_NIL, 1);
             if (j->kind == 0)
@@ -860,7 +859,6 @@ static void iter_body(sf_State *S, void *ud) {
             }
             memcpy(snap->items, tmp->items, (size_t)n * sizeof(sf_Value));
         }
-        sf_poptemp(S, 1);
         j->result = sf_vlist(snap);
     }
     sf_poptemp(S, 2);
@@ -875,7 +873,7 @@ static uint32_t with_iter(sf_State *S, sf_Call *c, int kind) {
     j.kind = kind;
     j.result = SF_NIL;
     l->iterating++;
-    err = sf_protect(S, iter_body, &j);
+    err = sf_protect(S, kind == 3 ? join_body : iter_body, &j);
     sf_aslist(RECV)->iterating--;
     if (err)
         sf_rethrow(S);
@@ -924,16 +922,21 @@ static uint32_t l_sort(sf_State *S, sf_Call *c) {
 }
 
 static uint32_t l_join(sf_State *S, sf_Call *c) {
-    /* every item made a str into a list (kept), then one string */
-    sf_List *parts;
-    sf_Str *sep = NULL, *o;
-    size_t len = 0, w = 0;
-    uint32_t k;
     check_recv(S, c, SF_TLIST, "list");
     sf_arity(S, c, NARGS, 0, 1);
     if (NARGS > 0 && !sf_isnilv(ARG(0)))
-        sep = sf_asstr(NEED(0, SF_TSTR, "str"));
-    parts = sf_newlist(S, 0);
+        NEED(0, SF_TSTR, "str");
+    return with_iter(S, c, 3);
+}
+
+static void join_body(sf_State *S, void *ud) {
+    /* every item made a str into a list (kept), then one string */
+    IterJob *j = (IterJob *)ud;
+    sf_Call *c = j->c;
+    sf_List *parts = sf_newlist(S, j->l->len);
+    sf_Str *sep, *o;
+    size_t len = 0, w = 0;
+    uint32_t k;
     sf_pushtemp(S, sf_vlist(parts));
     for (k = 0; k < sf_aslist(RECV)->len; k++) {
         sf_Str *s = sf_tostr(S, sf_aslist(RECV)->items[k]);
@@ -958,7 +961,7 @@ static uint32_t l_join(sf_State *S, sf_Call *c) {
     }
     sf_strfix(o);
     sf_poptemp(S, 1);
-    return sf_ret1(S, c, sf_vstr(o));
+    j->result = sf_vstr(o);
 }
 
 static uint32_t l_shuffle(sf_State *S, sf_Call *c) {

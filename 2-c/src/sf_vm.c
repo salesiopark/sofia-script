@@ -629,10 +629,22 @@ static double arith(sf_State *S, Node *n, int op, sf_Value va, sf_Value vb) {
                 return NAN;                     /* inf % inf, nan % inf (like inf % 2) */
             return ((a >= 0) == (b > 0) || a == 0) ? a : b;
         }
-        q = floor(a / b);
-        if (q == 0)
-            q = 0.0;                            /* an int in the reference: -0 % 5 is -0, 0 % -5 is 0 */
-        return a - q * b;
+        if (!isfinite(a) || isnan(b))
+            return NAN;
+        q = a / b;
+        if (fabs(q) < 4503599627370496.0) {
+            double product = (q == 0 ? 0.0 : floor(q)) * b;
+            double r = a - product;
+            if (fabs(product) < 9007199254740992.0 && (r == 0 || (r > 0) == (b > 0)))
+                return r;
+        }
+        /* A large rounded product, division overflow or a negative ratio rounded to zero. */
+        {
+            double r = fmod(a, b);
+            if (r == 0)
+                return 0.0;
+            return (r > 0) == (b > 0) ? r : r + b;
+        }
     }
     }
 }
@@ -1572,6 +1584,11 @@ static uint32_t execute(sf_State *S) {
         }
         VMCASE(FORLOOP): {
             double i = sf_tonum(R(a)) + sf_tonum(R(a + 2));
+            if (i == sf_tonum(R(a)) && isfinite(sf_tonum(R(a + 1)))) {
+                if (i == sf_tonum(R(a + 1)))
+                    VMNEXT;
+                sf_rterror(S, "'for' step is too small to change the loop variable");
+            }
             R(a) = sf_vnum(i);
             if (sf_tonum(R(a + 2)) > 0 ? i <= sf_tonum(R(a + 1)) : i >= sf_tonum(R(a + 1))) {
                 STOP_CHECK();

@@ -94,6 +94,7 @@ class Interpreter:
         self.out = out or sys.stdout
         self.err = err or sys.stderr
         self.modules = {}
+        self.directory_cache = {}
         self.compiling = []
         self.frames = []
         self.depth = 0
@@ -132,7 +133,7 @@ class Interpreter:
         from . import disk_name
         d, out, case = self.root, [], False
         for p in rel.split('/'):
-            real = disk_name(d, p)
+            real = disk_name(d, p, self.directory_cache)
             if real is None:
                 return 'missing', None
             case = case or real != p
@@ -177,12 +178,17 @@ class Interpreter:
 
     def compile_file(self, name, relfile):
         full = os.path.join(self.root, relfile)
-        with open(full, 'rb') as f:
-            raw = f.read()
+        try:
+            with open(full, 'rb') as f:
+                raw = f.read()
+        except OSError as e:
+            msg = f'cannot open source file: {e.strerror}'
+            raise CompileErrors([CompileError(relfile, 1, msg)], self.warnings) from None
         try:                                        # (line ends as open()'s text mode gave them)
             src = raw.decode('utf-8').replace('\r\n', '\n').replace('\r', '\n')
         except UnicodeDecodeError as e:             # 명세 8.2, at the line of the first bad byte
-            self.errors.append(CompileError(relfile, raw.count(b'\n', 0, e.start) + 1,
+            line = raw.count(b'\n', 0, e.start) + raw.count(b'\r', 0, e.start) - raw.count(b'\r\n', 0, e.start) + 1
+            self.errors.append(CompileError(relfile, line,
                                             'invalid UTF-8 in source file'))
             mod = self.modules[relfile] = Module(name, relfile, full)
             return mod
@@ -414,10 +420,13 @@ class Interpreter:
     def start_module(self, relfile):
         """Compile the start file. It is a module like the others ('ui/button.sf' -> 'ui.button'),
         so importing it from another module is a circular import (명세 7.6)."""
-        msg = self.start_error(relfile)
-        if msg:
-            raise CompileErrors([CompileError(relfile, 1, msg)], self.warnings)
-        return self.compile_file(self.module_name_of(relfile), relfile)
+        try:
+            msg = self.start_error(relfile)
+            if msg:
+                raise CompileErrors([CompileError(relfile, 1, msg)], self.warnings)
+            return self.compile_file(self.module_name_of(relfile), relfile)
+        finally:
+            self.directory_cache.clear()
 
     def run_main(self, relfile='main.sf'):
         """Run the start file (명세 7.6): its top level first, then its func main() if it has one."""
@@ -454,10 +463,8 @@ class Interpreter:
         f = self.frames[-1] if self.frames else None
         if f is None:
             return None
-        for m in self.modules.values():
-            if m.file == f.file:
-                return m.src
-        return None
+        m = self.modules.get(f.file)
+        return m.src if m is not None else None
 
     # ---------- modules ----------
     def execute_module(self, mod):
@@ -599,7 +606,12 @@ class Interpreter:
                 break
             if sig is not None and sig is not CONTINUE:
                 return sig
-            i += step
+            next_i = i + step
+            if next_i == i and math.isfinite(stop):
+                if i == stop:
+                    break
+                self.raise_at(st, "'for' step is too small to change the loop variable")
+            i = next_i
         return None
 
     def st_ForIn(self, st, env, mod):
@@ -960,7 +972,8 @@ class Interpreter:
         if op == '//':
             if b == 0:
                 self.raise_at(node, 'integer division by zero')
-            return float(math.floor(a / b)) if math.isfinite(a / b) else a / b
+            q = a / b
+            return float(math.floor(q)) if math.isfinite(q) else q
         if op == '%':
             if b == 0:
                 self.raise_at(node, 'modulo by zero')
@@ -968,9 +981,20 @@ class Interpreter:
                 if not math.isfinite(a):        # (inf % inf, nan % inf: nan, like inf % 2)
                     return math.nan
                 return a if (a >= 0) == (b > 0) or a == 0 else b
-            q = a / b                       # a - (a // b) * b (명세 5.1): inf and nan stay as they are
-            q = math.floor(q) if math.isfinite(q) else q
-            return a - q * b
+            if not math.isfinite(a) or math.isnan(b):
+                return math.nan
+            # Keep the usual floor formula for decimals. Avoid an overflowing quotient,
+            # a rounded large integer product or a negative ratio rounded to zero.
+            q = a / b
+            if abs(q) < 2 ** 52:
+                product = math.floor(q) * b
+                r = a - product
+                if abs(product) < 2 ** 53 and (r == 0 or (r > 0) == (b > 0)):
+                    return r
+            r = math.fmod(a, b)
+            if r == 0:
+                return 0.0
+            return r if (r > 0) == (b > 0) else r + b
         raise SofiaError('internal op ' + op)
 
     # ---------- indexing ----------

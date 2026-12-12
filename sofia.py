@@ -38,16 +38,22 @@ def py(script, *args, cwd=None, quiet=False):
 
 
 def sfc_path(file, root):
-    """The same place as the IDE (runcore.js sfcPathFor): build/game.battle.sfc; a library run alone builds into
+    """A nested file builds into build/game.battle.sfc; a library run alone builds into
     the outer project's build/ as lib.<name>.<module>.sfc."""
-    rel = os.path.relpath(file, root).replace(os.sep, '/')
-    name = '.'.join(rel[:-3].split('/')) if rel.endswith('.sf') else rel
+    # Reserve dots for directory boundaries. A literal game.battle.sf must
+    # not collide with game/battle.sf, nor with a literal game%2Ebattle.sf.
+    def component(s):
+        return s.replace('%', '%25').replace('.', '%2E')
+
+    rel = os.path.relpath(file, root)
+    stem = rel[:-3] if rel.endswith('.sf') else rel
+    name = '.'.join(component(part) for part in stem.split(os.sep))
     out = os.path.join(root, 'build')
     lib = os.path.dirname(root)
     outer = os.path.dirname(lib)
     if os.path.basename(lib) == 'lib' and outer != lib and os.path.isfile(os.path.join(outer, 'main.sf')):
         out = os.path.join(outer, 'build')
-        name = 'lib.' + os.path.basename(root) + '.' + name
+        name = 'lib.' + component(os.path.basename(root)) + '.' + name
     os.makedirs(out, exist_ok=True)
     return os.path.join(out, name + '.sfc')
 
@@ -92,24 +98,30 @@ def main(argv):
     if len(argv) == 1 and argv[0] in ('--help', '-h'):
         usage(sys.stdout)
         return 0
-    if len(argv) == 2 and argv[0] == '--ast':
-        return py(AST, argv[1])
-    if len(argv) == 2 and argv[0] == '--bytecode':
-        return py(BYTECODE, argv[1])
-    if len(argv) == 3 and argv[0] == '--save':
-        return py(BYTECODE, '--save', argv[1], argv[2])
-    if len(argv) != 1 or argv[0].startswith('-'):
+    if not ((len(argv) == 1 and not argv[0].startswith('-'))
+            or (len(argv) == 2 and argv[0] in ('--ast', '--bytecode'))
+            or (len(argv) == 3 and argv[0] == '--save')):
         usage()
         return 2
-    target = os.path.abspath(argv[0])
+    target = os.path.abspath(argv[-1])
     if not os.path.isfile(target):
-        print(f'no such file: {argv[0]}', file=sys.stderr)
+        print(f'no such file: {argv[-1]}', file=sys.stderr)
         return 2
+    if argv[0] == '--ast':
+        return py(AST, target)
+    if argv[0] == '--bytecode':
+        return py(BYTECODE, target)
+    if argv[0] == '--save':
+        return py(BYTECODE, '--save', argv[1], target)
     if target.lower().endswith('.sfc'):
         return run_c(target, os.path.dirname(target))
     from sofia import start_file
-    root, _ = start_file(target)
-    sfc = sfc_path(target, root)
+    root, rel = start_file(target)
+    try:
+        sfc = sfc_path(os.path.join(root, rel), root)
+    except OSError as e:
+        print(f'cannot prepare build folder: {e}', file=sys.stderr)
+        return 1
     code = py(BYTECODE, '--save', sfc, target, cwd=root, quiet=True)
     if code != 0:
         return code

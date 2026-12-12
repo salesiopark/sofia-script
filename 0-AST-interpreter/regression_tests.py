@@ -33,6 +33,83 @@ class NativeHost:
 
 
 CASES = [
+    dict(name='statement boundaries after multiline strings with a nonempty prefix',
+         files={'main.sf': "let x = 1\nlet s = [[a\nb]]\nlet t = 'c\\\nd'\nprint(x, s, t)"},
+         out='1 a\nb c\nd'),
+    dict(name='numeric for: an unrepresentable increment at the endpoint finishes once',
+         files={'main.sf': """let n = 0
+for i = 1, 1, 1e-20 do
+    n += 1
+    if n > 1 then break end
+end
+for i = -9007199254740992, -9007199254740992, -1 do
+    n += 1
+    if n > 2 then break end
+end
+print(n)"""},
+         out='2'),
+    dict(name='numeric for: no progress before a finite end is an error, even on continue',
+         files={'main.sf': """func count(a, b, step)
+    let n = 0
+    for i = a, b, step do
+        n += 1
+        if n > 1 then break end
+        continue
+    end
+end
+print(pcall(count, 1, 2, 1e-20))
+print(pcall(count, -9007199254740992, -1e20, -1))
+print(pcall(count, 1, math.HUGE, 1e-20))"""},
+         out=("false main.sf:3: 'for' step is too small to change the loop variable\n" * 2 + "true")),
+    dict(name='join protects its receiver during toStr and restores it after error',
+         files={'main.sf': """let l = {}
+class X
+    func toStr()
+        if len(l) < 4 then l:push(self) end
+        return 'X'
+    end
+end
+l:push(X())
+let ok, err = pcall(func() return l:join(',') end)
+print(ok, len(l), err)
+l:push(5)
+print(len(l))"""},
+         out='false 1 main.sf:4: cannot change list length while looping over it; loop over l:copy(), '
+             'or remove backwards with a numeric for\n2'),
+    dict(name='format: long leading zeroes in precision and a malformed flag sequence',
+         files={'main.sf': """let zeros = '0':rep(4400)
+print(('%.{zeros}1s'):format('abc'), ('%.{zeros}2f'):format(1.25))
+let ok = pcall(func() return ('%{zeros}!'):format(0) end)
+print(ok)"""},
+         out='a 1.25\nfalse'),
+    dict(name='modulo: overflow, negative underflow, large integer products and decimal multiples',
+         files={'main.sf': """let r = 1e308 % 0.1
+print(0 <= r < 0.1, -1e-300 % 1e300 > 0, 1e-300 % -1e300 < 0)
+print(-9007199254740992 % 3, 9007199254740992 % -3, 1 % 0.1)"""},
+         out='true true true\n1 -1 0'),
+    dict(name='invalid UTF-8: mixed CR, CRLF and LF lines',
+         files={'main.sf': b'print(1)\rprint(2)\r\nprint(3)\n\xff'},
+         stage='compile', errors=['main.sf:4: invalid UTF-8 in source file']),
+    dict(name='UTF-8 offsets across 64-character blocks and repeated nonzero indexOf starts',
+         files={'main.sf': """let s = '😀':rep(129)
+let mixed = '{s}가a나{s}'
+print(mixed:indexOf('나', 70), mixed:indexOf('😀', 129), mixed:indexOf('나', 132))
+print(s[63], s[64], s[127], s[128], mixed:slice(128, 133))
+let p = 0
+for _ = 1, len(s) do p = s:indexOf('😀', p) + 1 end
+print(p)"""},
+         out='131 132 nil\n😀 😀 😀 😀 😀가a나😀\n129'),
+    dict(name='equality resumes after nested containers, cycles, and NaN',
+         files={'main.sf': """let a = {1, {x = {2}}, 3}
+let b = {1, {x = {2}}, 3}
+a:push(a)
+b:push(b)
+print(a == b)
+b[2] = 4
+print(a == b)
+a[0] = 0/0
+print(a == a)"""},
+         out='true\nfalse\nfalse'),
     # 바이트코드.md 1.7: a class name is visible in the whole block, so a lambda or a method written above
     # the class can read it before the declaration runs.
     dict(name='lambda reads a class declared later',

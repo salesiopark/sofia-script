@@ -264,45 +264,35 @@ def equal(a, b, pairs=None):
         return a is b
     if pairs is None:
         pairs = set()
-    stack = [(a, b)]
+    # Resume the parent iterator after comparing each child. A flat list needs
+    # one iterator regardless of its length, and a mismatch stops immediately.
+    stack = [iter(((a, b),))]
     while stack:
-        x, y = stack.pop()
-        if x is y:
-            if isinstance(x, float):
-                if x != x:
-                    return False
-                continue
-            if not isinstance(x, (SList, SDict)):
-                continue
-        tx, ty = type_name(x), type_name(y)
-        if tx != ty:
-            return False
-        if tx in ('nil', 'bool', 'num', 'str'):
-            if x != y:
+        pair = next(stack[-1], None)
+        if pair is None:
+            stack.pop()
+            continue
+        x, y = pair
+        if isinstance(x, (SList, SDict)):
+            if type(x) is not type(y):
                 return False
-        elif tx == 'list':
             key = (id(x), id(y))
             if key in pairs:
                 continue
-            if len(x.items) != len(y.items):
-                return False
             pairs.add(key)
-            for xi, yi in zip(x.items, y.items):
-                stack.append((xi, yi))
-        elif tx == 'dict':
-            key = (id(x), id(y))
-            if key in pairs:
-                continue
-            if len(x.d) != len(y.d):
-                return False
-            pairs.add(key)
-            for k, xv in x.d.items():
-                if k not in y.d:
+            if isinstance(x, SList):
+                if len(x.items) != len(y.items):
                     return False
-                stack.append((xv, y.d[k]))
-        elif isinstance(x, BoundMethod) and isinstance(y, BoundMethod):
-            if not (x.obj is y.obj and x.method is y.method):
-                return False
-        elif x is not y:
+                stack.append(zip(x.items, y.items))
+            else:
+                if x.d.keys() != y.d.keys():
+                    return False
+                stack.append(_dict_pairs(x.d, y.d))
+        elif isinstance(y, (SList, SDict)) or not equal(x, y):
             return False
     return True
+
+
+def _dict_pairs(left, right):
+    for k, value in left.items():
+        yield value, right[k]

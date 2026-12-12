@@ -422,7 +422,7 @@ def s_gsub(interp, s, args, info):
     return [pattern_call(interp, lambda: lpattern.gsub(s, pat, fn, max_n))]
 
 
-FMT_RE = re.compile(r'%([-0]*)(\d*)(?:\.(\d+))?([a-zA-Z])', re.ASCII)      # widths in ASCII digits
+FMT_RE = re.compile(r'%([-0]*)([1-9]\d*|)(?:\.(\d+))?([a-zA-Z])', re.ASCII)
 FMT_ANY_RE = re.compile(r'%[-+#0-9.]*')
 FMT_MAX = 99                    # the widest width and precision (Lua's limit; 표준함수모듈 3.2)
 FMT_INSTEAD = {'e': '%f', 'E': '%f', 'g': '%f', 'G': '%f', 'c': 'str.fromCode(n)',
@@ -447,15 +447,18 @@ def format_specs(interp, fmt):
             continue
         m = FMT_RE.match(fmt, pos)
         if m and m.group(4) in 'dfxXs':
-            # (by length first: int() of thousands of digits is a Python error)
-            if any(len(g.lstrip('0')) > 2 or int(g.lstrip('0') or 0) > FMT_MAX
-                   for g in (m.group(2), m.group(3)) if g):
+            flags, width, prec, conv = m.groups()
+            # Leading zeroes belong to flags, never to width. Normalize precision once
+            # before passing it to int() or Python's numeric formatter.
+            if prec is not None:
+                prec = prec.lstrip('0') or '0'
+            if any(len(g) > 2 or int(g) > FMT_MAX for g in (width, prec) if g):
                 interp.raise_here(f"'{m.group(0)}' is not supported in format; width and precision go up to {FMT_MAX}")
-            if m.group(4) == 's' and '0' in m.group(1):
+            if conv == 's' and '0' in flags:
                 interp.raise_here(f"'{m.group(0)}' is not supported in format; the 0 flag is for %d, %f and %x")
             parts.append(''.join(text))
             text = []
-            parts.append(m.groups())
+            parts.append((flags, width, prec, conv))
             pos = m.end()
             continue
         if m:
@@ -621,7 +624,7 @@ def l_join(interp, l, args, info):
     sep = ''
     if args and args[0] is not None:
         sep = need(interp, info, args, 0, 'str')
-    return [sep.join(to_str(interp, x) for x in l.items)]
+    return [with_iter(l, lambda: sep.join(to_str(interp, x) for x in l.items))]
 
 
 def l_sort(interp, l, args, info):
