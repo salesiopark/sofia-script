@@ -359,16 +359,20 @@ int sf_fmtnum(double x, char *buf, size_t size) {
 
 double sf_strtod(sf_State *S, const char *s, size_t n) {
     /* Parse a pre-checked ASCII decimal token s[0..n) regardless of LC_NUMERIC (decimal_point swap). */
-    const char *dp = localeconv()->decimal_point;
-    const char *dot;
+    const char *dot = (const char *)memchr(s, '.', n);
+    const char *dp = NULL;
     char buf[512], *tmp;
-    size_t dplen, need;
+    size_t dplen = 0, need;
     double x;
-    int fast_dot = dp == NULL || (dp[0] == '.' && dp[1] == '\0');
-    if (fast_dot && s[n] == '\0')
+    if (dot != NULL) {
+        dp = localeconv()->decimal_point;
+        if (dp == NULL || (dp[0] == '.' && dp[1] == '\0'))
+            dot = NULL;
+        else
+            dplen = strlen(dp);
+    }
+    if (dot == NULL && s[n] == '\0')
         return strtod(s, NULL);
-    dot = fast_dot ? NULL : (const char *)memchr(s, '.', n);
-    dplen = dot != NULL ? strlen(dp) : 0;
     if (dot != NULL)
         need = S != NULL ? sf_addsize(S, n - 1, dplen + 1) : n - 1 + dplen + 1;
     else

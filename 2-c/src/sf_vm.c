@@ -1051,6 +1051,15 @@ static void forprep_check(sf_State *S, Node *n, sf_Value v, const char *what) {
         sf_rterror_at(S, NLINE(n), "'for' %s must be a num (got %s)", what, sf_typename(v));
 }
 
+static SF_NOINLINE int for_stalled(sf_State *S, double i, double limit) {
+    if (!isfinite(limit))
+        return 0;
+    if (i == limit)
+        return 1;
+    sf_rterror(S, "'for' step is too small to change the loop variable");
+    return 0;
+}
+
 static void fill(sf_State *S, uint32_t base, int64_t a, uint32_t pos) {
     /* R(A+3) the position or key, R(A+4) the element, character or value (4.2) */
     sf_Value v = R(a);
@@ -1584,11 +1593,8 @@ static uint32_t execute(sf_State *S) {
         }
         VMCASE(FORLOOP): {
             double i = sf_tonum(R(a)) + sf_tonum(R(a + 2));
-            if (i == sf_tonum(R(a)) && isfinite(sf_tonum(R(a + 1)))) {
-                if (i == sf_tonum(R(a + 1)))
-                    VMNEXT;
-                sf_rterror(S, "'for' step is too small to change the loop variable");
-            }
+            if (i == sf_tonum(R(a)) && for_stalled(S, i, sf_tonum(R(a + 1))))
+                VMNEXT;
             R(a) = sf_vnum(i);
             if (sf_tonum(R(a + 2)) > 0 ? i <= sf_tonum(R(a + 1)) : i >= sf_tonum(R(a + 1))) {
                 STOP_CHECK();

@@ -28,6 +28,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..'))
 BC = os.path.normpath(os.path.join(ROOT, '..', '1-bytecode'))
+sys.path.insert(0, HERE)
 sys.path.insert(0, BC)
 import sofiavm                                          # noqa: E402  (puts 0-AST-interpreter on sys.path)
 import sofia                                            # noqa: E402
@@ -353,10 +354,16 @@ def data_files(root):
 
 
 def corpus_fingerprint():
-    """SHA-256 of every Python source, example and spec file that collect() reads."""
+    """SHA-256 of Python major.minor, 2-c/tests/*.py, compiler/interpreter sources, examples, and spec."""
     core = os.path.normpath(os.path.join(ROOT, '..'))
-    h = hashlib.sha256(b'sofia-corpus-v1\0')
-    files = [os.path.abspath(__file__), os.path.join(core, '언어명세.md')]
+    h = hashlib.sha256(f'sofia-corpus-v2\0{sys.version_info[0]}.{sys.version_info[1]}\0'.encode('ascii'))
+    tests_dir = os.path.dirname(os.path.abspath(__file__))
+    files = [os.path.join(core, '언어명세.md')]
+    for n in sorted(os.listdir(tests_dir)):
+        if n.endswith('.py'):
+            p = os.path.join(tests_dir, n)
+            if os.path.isfile(p):
+                files.append(p)
     for sub, exts in (('0-AST-interpreter', ('.py',)), ('1-bytecode', ('.py',)), ('예제', ('.md',))):
         base = os.path.join(core, sub)
         for d, dirs, names in os.walk(base):

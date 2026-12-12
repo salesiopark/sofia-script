@@ -267,6 +267,60 @@ static void test_classes(void) {
     CHECK(sf_equal(S, b1, b2));                           /* the same method of the same object */
 }
 
+static uint32_t utf8_scan_offset(const char *data, uint32_t len, uint32_t target) {
+    uint32_t b, k = 0;
+    for (b = 0; b < len; b++) {
+        if (((uint8_t)data[b] & 0xC0) != 0x80) {
+            if (k == target)
+                return b;
+            k++;
+        }
+    }
+    return len;
+}
+
+static void test_charoffsets(void) {
+    static const uint32_t LENS[] = {1, 63, 64, 65, 127, 128, 129, 200};
+    static const char *const MIX[] = {"a", "\xC3\xA9", "\xEA\xB0\x80", "\xF0\x9F\x98\x80"};
+    Counter cnt = {0, -1};
+    sf_State *saved = S;
+    char buf[200 * 4 + 1];
+    size_t li;
+    int mode;
+    S = sf_newstate(count_alloc, &cnt);
+    for (li = 0; li < sizeof LENS / sizeof LENS[0]; li++) {
+        uint32_t nchars = LENS[li];
+        for (mode = 0; mode < 2; mode++) {
+            uint32_t blen = 0, c, i;
+            sf_Str *st;
+            int all_ok = 1;
+            for (c = 0; c < nchars; c++) {
+                const char *ch = mode == 0 ? "\xF0\x9F\x98\x80" : MIX[(c + 1) & 3];
+                size_t cl = strlen(ch);
+                memcpy(buf + blen, ch, cl);
+                blen += (uint32_t)cl;
+            }
+            buf[blen] = '\0';
+            st = sf_asstr(K(sf_vstr(sf_newstr(S, buf, blen))));
+            CHECK(st->nchars == nchars && st->len == blen && !st->ascii);
+            for (i = 0; i <= nchars + 1; i++) {
+                if (sf_charoffset(S, st, i) != utf8_scan_offset(st->data, st->len, i)) {
+                    all_ok = 0;
+                    break;
+                }
+            }
+            CHECK(all_ok);
+        }
+    }
+    CHECK(sf_memused(S) == cnt.live);
+    S->ntemps = 0;
+    sf_collect(S);
+    CHECK(sf_memused(S) == cnt.live);
+    sf_close(S);
+    CHECK(cnt.live == 0);
+    S = saved;
+}
+
 static void test_locale(void) {
     static const char *const LOCS[] = {
         "French_France.1252", "German_Germany.1252", "fr_FR.UTF-8", "de_DE.UTF-8", "fr_FR", "de_DE", NULL
@@ -277,6 +331,15 @@ static void test_locale(void) {
     if (old == NULL || strlen(old) >= sizeof saved)
         return;
     strcpy(saved, old);
+    if (setlocale(LC_NUMERIC, "C") != NULL) {
+        CHECK(sf_strtod(S, "12", 2) == 12.0);
+        CHECK(sf_strtod(S, "-7e3", 4) == -7000.0);
+        CHECK(sf_strtod(S, "5,next", 1) == 5.0);
+        CHECK(sf_strtod(NULL, "12", 2) == 12.0);
+        CHECK(sf_strtod(NULL, "-7e3", 4) == -7000.0);
+        CHECK(sf_strtod(NULL, "5,next", 1) == 5.0);
+        CHECK(sf_strtod(S, "3.14", 4) == 3.14);
+    }
     for (i = 0; LOCS[i] != NULL; i++) {
         if (setlocale(LC_NUMERIC, LOCS[i]) != NULL && localeconv()->decimal_point[0] == ',') {
             CHECK(sf_strtod(S, "3.14", 4) == 3.14);
@@ -284,6 +347,12 @@ static void test_locale(void) {
             CHECK(sf_strtod(S, "2.5,next", 3) == 2.5);
             CHECK(sf_strtod(S, "-1.25e-2", 8) == -1.25e-2);
             CHECK(sf_strtod(NULL, "1.0e-1", 6) == 0.1);
+            CHECK(sf_strtod(S, "12", 2) == 12.0);
+            CHECK(sf_strtod(S, "-7e3", 4) == -7000.0);
+            CHECK(sf_strtod(S, "5,next", 1) == 5.0);
+            CHECK(sf_strtod(NULL, "12", 2) == 12.0);
+            CHECK(sf_strtod(NULL, "-7e3", 4) == -7000.0);
+            CHECK(sf_strtod(NULL, "5,next", 1) == 5.0);
             break;
         }
     }
@@ -382,6 +451,7 @@ int main(void) {
     sf_close(S);
     CHECK(cnt.live == 0);
     test_gc();
+    test_charoffsets();
     test_oom();
     printf("런타임 시험%s: %d/%d 통과\n", SF_GC_STRESS ? " (모든 할당마다 GC)" : "", checks - failures, checks);
     return failures != 0;
