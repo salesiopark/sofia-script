@@ -1197,3 +1197,10 @@ void sf_argerror(sf_Call *c, int i, const char *fmt, ...) {
     sf_rterror(c->S, "argument %d of %S %S (got %s)", i + 1, sf_calldisplay(c->S, c), m, got);
     abort();
 }
+
+void sf_errorpass(sf_Call *c) {
+    if (c->S->error == NULL)
+        sf_rterror(c->S, "error");
+    sf_rethrow(c->S);
+    abort();
+}

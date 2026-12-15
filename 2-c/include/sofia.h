@@ -249,6 +249,7 @@ void sf_retlstr(sf_Call *c, const char *s, size_t n);   /* not UTF-8: 'host func
 #endif
 SF_NORETURN void sf_error(sf_Call *c, const char *fmt, ...) SF_PRINTF(2, 3);
 SF_NORETURN void sf_argerror(sf_Call *c, int i, const char *fmt, ...) SF_PRINTF(3, 4);
+SF_NORETURN void sf_errorpass(sf_Call *c); /* rethrow S->error intact (preserving OOM and original line) */
 
 #ifdef __cplusplus
 }
