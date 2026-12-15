@@ -562,6 +562,18 @@ int sf_runbytecode(sf_State *S, const void *data, size_t size) {
     return sf_vmprotect(S, run_body, &j) ? SF_ERROR : SF_OK;
 }
 
+int sf_runembedded(sf_Call *c, const void *data, size_t size) {
+    sf_State *S = c->S;
+    sf_Program *outer = S->program;
+    RunJob job = {data, size};
+    if (!data || !outer) sf_error(c, "invalid embedded module");
+    sf_pushobj(S, outer);
+    int failed = sf_protect(S, run_body, &job);
+    S->program = outer;
+    sf_poptemp(S, 1);
+    return failed ? SF_ERROR : SF_OK;
+}
+
 void sf_request_stop(sf_State *S) {
     if (S != NULL)
         S->stop_req = 1;

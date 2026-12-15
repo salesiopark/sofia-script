@@ -258,6 +258,10 @@ class Interpreter:
             return mod
         if src.startswith('﻿'):
             src = src[1:]
+        return self.compile_source(name, relfile, src, full)
+
+    def compile_source(self, name, relfile, src, full=None):
+        """Check an in-memory host module with the same rules as a source file."""
         mod = Module(name, relfile, full)
         mod.src = src
         # a.b.sf (a start file) and a/b.sf are both module 'a.b': one name is one module in a .sfc

@@ -119,6 +119,9 @@ int sf_hostlist(sf_State *S, sf_Write w, void *ud);
    same state loads and runs the new program alongside the existing global dict (earlier closures kept via
    sf_ref keep their own module and imports). SF_OK or SF_ERROR; SF_EBAD from inside a host function. */
 int sf_runbytecode(sf_State *S, const void *data, size_t size);
+/* Load a trusted embedded module from inside a host callback. Its program is
+   temporary; keep exports with sf_ref. Returns SF_OK or SF_ERROR (leaving S->error intact). */
+int sf_runembedded(sf_Call *c, const void *data, size_t size);
 
 /* Ask a running VM to stop (safe from another core or an interrupt handler; requires SF_STOPCHECK=1 at
    compile time). Checked at backward jumps, loop back-edges, and host-call returns; unwinds as a fatal

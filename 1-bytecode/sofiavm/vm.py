@@ -139,6 +139,7 @@ class VM(Interpreter):
         self.builtin_scope.names['pcall'].value = Builtin('pcall', pcall)
         self.host_api = []                # what the host registered: the .sfc host API hash (5장)
         self.last_sfc = None              # the bytes of the last program run (run.py --save)
+        self.import_aliases = {}
         self.H = {name[3:]: getattr(self, name) for name in dir(self) if name.startswith('op_')}
 
     # ---------- host registration, recorded for the host API hash ----------
@@ -221,9 +222,44 @@ class VM(Interpreter):
                 t.iterating -= 1
 
     # ---------- loading (1.8) ----------
-    def compile_program(self, relfile='main.sf'):
+    def alias_member(self, namespace, name, target, member):
+        """A compile-time spelling for an existing export. SFC imports keep their real owner."""
+        ns = self.host_modules[namespace]
+        self.check_name_text(name)
+        if ns.has_export(name) or not target.has_export(member):
+            raise ValueError(f"invalid or duplicate binding {namespace}.{name}")
+        key = member if target.is_builtin else target.exports[member]
+        if not target.is_builtin and key.kind != 'class':
+            raise ValueError(f"{member} must be a class")
+        ns.builtin_names[name] = target.builtin_names.get(member)
+        self.import_aliases[ns, name] = target, key
+
+    def compile_program(self, relfile='main.sf', *, prelude=None, extensions=(), bindings=(), entry_source=None):
         """Compile the start file and everything it imports; returns the .sfc bytes (5장)."""
-        mod = self.start_module(relfile)
+        early = []
+        self.compiling.append(relfile)
+        try:
+            if prelude and prelude != relfile:
+                if '/' in prelude or '\\' in prelude or not prelude.endswith('.sf'):
+                    raise ValueError('prelude must be a root .sf file')
+                early.append(self.compile_file(self.module_name_of(prelude), prelude))
+            if self.errors:
+                raise CompileErrors(self.errors, self.warnings)
+            for namespace, name, member in bindings:
+                self.alias_member(namespace, name, early[0], member)
+            for namespace, name, source in extensions:
+                label = f'<{namespace}.{name}>'
+                ext = self.compile_source(label, label + '.sf', source)
+                if self.errors:
+                    raise CompileErrors(self.errors, self.warnings)
+                self.alias_member(namespace, name, ext, name)
+                early.append(ext)
+        finally:
+            self.compiling.pop()
+        if self.errors:
+            raise CompileErrors(self.errors, self.warnings)
+        mod = (self.start_module(relfile) if entry_source is None else
+               self.compile_source(self.module_name_of(relfile), relfile, entry_source))
         if self.errors:
             raise CompileErrors(self.errors, self.warnings)
         for m in list(self.modules.values()):
@@ -234,6 +270,13 @@ class VM(Interpreter):
                     raise CompileErrors([CompileError(m.file, e.line, e.msg)], self.warnings)
                 m.deps = [st.module for st in m.ast.stats       # 1.8: the initialization order
                           if isinstance(st, A.Import) and st.module is not None and not st.module.is_builtin]
+                for entry in m.imports:
+                    if entry.module.is_builtin:
+                        target = self.import_aliases.get((entry.module, entry.key))
+                        if target:
+                            entry.module, entry.key = target
+        if early:
+            mod.deps = list(dict.fromkeys(early + mod.deps))
         return sfc.dump(self, mod)
 
     def run_main(self, relfile='main.sf'):
