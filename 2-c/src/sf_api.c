@@ -19,6 +19,10 @@ static int guard(sf_State *S, sf_PFunc f, void *ud) {
     return sf_vmprotect(S, f, ud) ? SF_ERROR : SF_OK;
 }
 
+int sf_isoom(const sf_State *S) {
+    return S != NULL && S->oom != NULL && S->error == S->oom;
+}
+
 const char *sf_errormsg(sf_State *S, size_t *len) {
     if (len != NULL)
         *len = S->error != NULL ? S->error->len : 0;

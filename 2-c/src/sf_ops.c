@@ -265,9 +265,9 @@ int sf_exactdigits(double x, char *digits, int *X) {
         while (k-- > 0)
             big_mul(&b, 5);
     }
-    nd = snprintf(digits, 800, "%u", b.d[b.n - 1]);
+    nd = snprintf(digits, 800, "%u", (unsigned)b.d[b.n - 1]);
     for (i = b.n - 2; i >= 0; i--)
-        nd += snprintf(digits + nd, 800 - (size_t)nd, "%09u", b.d[i]);
+        nd += snprintf(digits + nd, 800 - (size_t)nd, "%09u", (unsigned)b.d[i]);
     *X = nd - 1 + (e < 0 ? e : 0);              /* the value is d.ddd * 10^X */
     return nd;
 }

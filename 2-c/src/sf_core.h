@@ -426,6 +426,9 @@ struct sf_State {
     uint32_t nrecords, caprecords;
     sf_Program *program;        /* the program being run */
     uint8_t errfatal;           /* the error being thrown is a damaged-file one: pcall passes it on */
+#ifdef SF_LOOP_SERVICE
+    uint8_t service_count;
+#endif
     volatile uint8_t stop_req;  /* sf_request_stop: set from another core or ISR (SF_STOPCHECK) */
     uint8_t stopped;            /* 1: the last run ended because of stop_req */
     uint8_t stubcalled;         /* a standard function not written yet was called (tests; 7.4) */

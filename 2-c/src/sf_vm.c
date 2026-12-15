@@ -1510,7 +1510,18 @@ static uint32_t execute(sf_State *S) {
             R(a) = sf_vstr(s);
             VMNEXT;
         }
-#if SF_STOPCHECK
+#if SF_STOPCHECK && defined(SF_LOOP_SERVICE)
+/* An opt-in board service may make protected calls and grow the frame array.
+   Run only on loop edges, with operands rooted, and reload the cached frame. */
+#define STOP_CHECK() do {                                      \
+    if (S->stop_req) sf_stopnow(S);                            \
+    if (++S->service_count == 0) {                             \
+        if (SF_LOOP_SERVICE(S) != 0) sf_rethrow(S);            \
+        RELOAD();                                              \
+        if (S->stop_req) sf_stopnow(S);                        \
+    }                                                          \
+} while (0)
+#elif SF_STOPCHECK
 #define STOP_CHECK() do { if (S->stop_req) sf_stopnow(S); } while (0)
 #else
 #define STOP_CHECK() ((void)0)
@@ -1643,6 +1654,9 @@ static uint32_t execute(sf_State *S) {
             VMNEXT;
         }
         VMCASE(ITERNEXT): {
+#ifdef SF_LOOP_SERVICE
+            STOP_CHECK(); /* service may mutate the collection before we sample it */
+#endif
             sf_Value v = R(a);
             uint32_t pos = (uint32_t)sf_tonum(R(a + 1)), len;
             if (sf_istag(v, SF_TLIST))
@@ -1652,7 +1666,9 @@ static uint32_t execute(sf_State *S) {
             else
                 len = sf_asstr(v)->nchars;
             if (pos < len) {
+#ifndef SF_LOOP_SERVICE
                 STOP_CHECK();
+#endif
                 fill(S, base, a, pos);
                 R(a + 1) = sf_vnum((double)pos + 1);
                 f = &S->frames[fi];

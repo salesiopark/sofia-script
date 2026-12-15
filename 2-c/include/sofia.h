@@ -45,6 +45,8 @@ void sf_write(sf_State *S, const char *s, size_t n);   /* write there too (a con
                            stack without what the call takes; nothing changed */
 #define SF_EMEM   5     /* registering: no memory. Nothing was registered: the same call can be tried again */
 
+/* After SF_ERROR, distinguishes the VM's preallocated allocation failure from user text. */
+int sf_isoom(const sf_State *S);
 /* The message of the last SF_ERROR, until the next call into the state: UTF-8 with a NUL after it. It may
    hold NUL bytes itself (a name from a damaged file): *len (when len is not NULL) is its length. */
 const char *sf_errormsg(sf_State *S, size_t *len);
