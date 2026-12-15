@@ -25,6 +25,7 @@ from sofiavm.disasm import module_listing          # noqa: E402
 from sofiavm.hostlist import ListHost              # noqa: E402
 
 HOST = None                                        # --host-list: the host's stand-ins; else the console host
+LIB_DIRS = []                                      # --lib-dir DIR: virtual host library mounts for import lib.<n>
 
 
 def host():
@@ -36,7 +37,7 @@ def listing(path):
 
     def body():
         root, rel = start_file(path)
-        vm = VM(root, out=io.StringIO())
+        vm = VM(root, out=io.StringIO(), lib_dirs=LIB_DIRS)
         host().setup(vm)                                 # same host as running and saving: input is known
         try:
             vm.compile_program(rel)                      # the same checks, names and limits as running (7.3, 8.7)
@@ -81,7 +82,7 @@ def save(out_path, path):
 
     def body():
         root, rel = start_file(path)
-        vm = VM(root, out=io.StringIO())
+        vm = VM(root, out=io.StringIO(), lib_dirs=LIB_DIRS)
         host().setup(vm)                                 # the host API the file is built for (5장)
         try:
             data = vm.compile_program(rel)
@@ -107,15 +108,19 @@ def save(out_path, path):
 
 
 def main(argv):
-    global HOST
+    global HOST, LIB_DIRS
+    LIB_DIRS = []
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
-    if len(argv) >= 3 and argv[1] == '--host-list':
-        try:
-            HOST = ListHost.from_file(argv[2])
-        except (OSError, ValueError) as e:
-            print(f'cannot read host list {argv[2]}: {e}', file=sys.stderr)
-            return 2
+    while len(argv) >= 3 and argv[1] in ('--host-list', '--lib-dir'):
+        if argv[1] == '--host-list':
+            try:
+                HOST = ListHost.from_file(argv[2])
+            except (OSError, ValueError) as e:
+                print(f'cannot read host list {argv[2]}: {e}', file=sys.stderr)
+                return 2
+        elif argv[1] == '--lib-dir':
+            LIB_DIRS.append(argv[2])
         argv = argv[:1] + argv[3:]
     if len(argv) >= 3 and argv[1] == '--list':
         return listing(argv[2])
@@ -124,7 +129,7 @@ def main(argv):
     if len(argv) < 2:
         print(__doc__)
         return 2
-    res = sofiavm.run_file(argv[1], host=host())             # a console host registers input (명세 10.2)
+    res = sofiavm.run_file(argv[1], host=host(), lib_dirs=LIB_DIRS)  # a console host registers input (명세 10.2)
     for w in res.warnings:
         print('warning:', w, file=sys.stderr)
     for e in res.errors:

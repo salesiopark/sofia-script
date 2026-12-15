@@ -19,12 +19,12 @@ from .vm import VM                                               # noqa: E402
 from . import sfc                                                # noqa: E402
 
 
-def run_file(path, out=None, err=None, host=None):
+def run_file(path, out=None, err=None, host=None, lib_dirs=None):
     """Same contract as sofia.run_file, executed as bytecode."""
     path = os.fspath(path)
     root, rel = start_file(path)
     res = Result()
-    vm = VM(root, out=out, err=err)
+    vm = VM(root, out=out, err=err, lib_dirs=lib_dirs)
     res.vm = vm
     if host is not None:
         host.setup(vm)

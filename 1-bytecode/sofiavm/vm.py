@@ -119,8 +119,8 @@ class VMFrame:
 
 
 class VM(Interpreter):
-    def __init__(self, root, out=None, err=None):
-        super().__init__(root, out, err)
+    def __init__(self, root, out=None, err=None, lib_dirs=None):
+        super().__init__(root, out, err, lib_dirs=lib_dirs)
         self.records = []                 # (target, frame): iteration records (1.10)
         vm = self
 

@@ -88,9 +88,10 @@ class Module:
 
 
 class Interpreter:
-    def __init__(self, root, out=None, err=None):
+    def __init__(self, root, out=None, err=None, lib_dirs=None):
         from . import stdlib
         self.root = root
+        self.lib_dirs = [os.path.abspath(d) for d in (lib_dirs or ()) if d]
         self.out = out or sys.stdout
         self.err = err or sys.stderr
         self.modules = {}
@@ -127,11 +128,9 @@ class Interpreter:
         parts = rel.split('/')
         return f'lib/{parts[1]}/' if len(parts) >= 3 and parts[0] == 'lib' else ''
 
-    def on_disk(self, rel):
-        """('ok', rel) when every part of rel exists spelled so; ('case', spelling on disk) when one part
-        differs only in case; ('missing', None)."""
+    def _on_disk_at(self, base_dir, rel):
         from . import disk_name
-        d, out, case = self.root, [], False
+        d, out, case = base_dir, [], False
         for p in rel.split('/'):
             real = disk_name(d, p, self.directory_cache)
             if real is None:
@@ -141,20 +140,85 @@ class Interpreter:
             d = os.path.join(d, real)
         return ('case', '/'.join(out)) if case else ('ok', rel)
 
+    def _project_owns_library(self, n):
+        st, _ = self._on_disk_at(self.root, 'lib')
+        if st == 'case':
+            return True
+        if st == 'ok':
+            if self._on_disk_at(self.root, f'lib/{n}')[0] != 'missing':
+                return True
+            if self._on_disk_at(self.root, f'lib/{n}.sf')[0] != 'missing':
+                return True
+        return False
+
+    def _mounted_lib_dir(self, n):
+        if not self.lib_dirs or self._project_owns_library(n):
+            return None
+        for d in self.lib_dirs:
+            if not os.path.isdir(d):
+                continue
+            if self._on_disk_at(d, n)[0] != 'missing' or self._on_disk_at(d, f'{n}.sf')[0] != 'missing':
+                return d
+        return None
+
+    def _disk_path_and_rel(self, rel):
+        parts = rel.split('/')
+        if self.lib_dirs and len(parts) >= 2 and parts[0] == 'lib':
+            n = parts[1][:-3] if (len(parts) == 2 and parts[1].endswith('.sf')) else parts[1]
+            mdir = self._mounted_lib_dir(n)
+            if mdir is not None:
+                return mdir, '/'.join(parts[1:]), 'lib/'
+        return self.root, rel, ''
+
+    def _full_path(self, rel):
+        base_dir, sub_rel, _ = self._disk_path_and_rel(rel)
+        return os.path.join(base_dir, sub_rel)
+
+    def on_disk(self, rel):
+        """('ok', rel) when every part of rel exists spelled so; ('case', spelling on disk) when one part
+        differs only in case; ('missing', None)."""
+        base_dir, sub_rel, prefix = self._disk_path_and_rel(rel)
+        st, real = self._on_disk_at(base_dir, sub_rel)
+        if st == 'case':
+            return 'case', prefix + real
+        if st == 'ok':
+            return 'ok', rel
+        return 'missing', None
+
     def library_error(self, n):
         """명세 7.3: lib/<n>/ must be a folder holding main.sf (both spelled exactly so)."""
-        st, real = self.on_disk('lib')
+        if not self._project_owns_library(n):
+            mdir = self._mounted_lib_dir(n)
+            if mdir is not None:
+                st, real = self._on_disk_at(mdir, n)
+                if st == 'case':
+                    return f"module path 'lib/{n}' differs in case from 'lib/{real}'; use import lib.{real}"
+                as_file = self._on_disk_at(mdir, f'{n}.sf')[0] != 'missing'
+                if st == 'ok' and os.path.isdir(os.path.join(mdir, n)):
+                    if as_file:
+                        return f"library '{n}' has both lib/{n}.sf and lib/{n}/main.sf; remove lib/{n}.sf"
+                    st, real = self._on_disk_at(mdir, f'{n}/main.sf')
+                    if st == 'case':
+                        return f"library entry 'lib/{real}' differs in case from 'lib/{n}/main.sf'; rename it to main.sf"
+                    if st == 'missing':
+                        return f"library '{n}' has no main.sf; add lib/{n}/main.sf"
+                    return None
+                if as_file:
+                    return f"library '{n}' is a file; move it to lib/{n}/main.sf"
+            return f"library '{n}' not found (lib/{n}/main.sf)"
+
+        st, real = self._on_disk_at(self.root, 'lib')
         if st == 'case':
             return f"library folder '{real}' differs in case from 'lib'; rename it to lib"
         if st == 'ok':
-            st, real = self.on_disk(f'lib/{n}')
+            st, real = self._on_disk_at(self.root, f'lib/{n}')
             if st == 'case':
                 return f"module path 'lib/{n}' differs in case from '{real}'; use import lib.{real.split('/')[1]}"
-            as_file = self.on_disk(f'lib/{n}.sf')[0] != 'missing'
+            as_file = self._on_disk_at(self.root, f'lib/{n}.sf')[0] != 'missing'
             if st == 'ok' and os.path.isdir(os.path.join(self.root, 'lib', n)):
                 if as_file:
                     return f"library '{n}' has both lib/{n}.sf and lib/{n}/main.sf; remove lib/{n}.sf"
-                st, real = self.on_disk(f'lib/{n}/main.sf')
+                st, real = self._on_disk_at(self.root, f'lib/{n}/main.sf')
                 if st == 'case':
                     return f"library entry '{real}' differs in case from 'lib/{n}/main.sf'; rename it to main.sf"
                 if st == 'missing':
@@ -177,7 +241,7 @@ class Interpreter:
         return self.library_error(parts[1])
 
     def compile_file(self, name, relfile):
-        full = os.path.join(self.root, relfile)
+        full = self._full_path(relfile)
         try:
             with open(full, 'rb') as f:
                 raw = f.read()
@@ -297,7 +361,7 @@ class Interpreter:
 
     def load_target(self, target, written, checker, line, fix):
         st, real = self.on_disk(target)
-        if st == 'ok' and not os.path.isfile(os.path.join(self.root, target)):
+        if st == 'ok' and not os.path.isfile(self._full_path(target)):
             st = 'missing'                                  # a folder named x.sf is not a module
         if st == 'missing':
             checker.error(line, f"module '{written}' not found ({target})")
